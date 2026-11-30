@@ -1549,6 +1549,27 @@ function pfpDetalle(F){
 
 /* PFP Red GANA en "Cómo vamos" (26/11): solo cantidades y %, sin montos.
    Usa data.pfpAvance (viaja con la clave del tablero) o data.pfp si se cargó la clave PFP. */
+/* Plan de Fin de Año de Cobertura New PGA (mail Joaquín Guerrico 30/11): dic-26, meta 700 PDV con venta
+   de cualquier marca New PGA; premio 0,5% del GIV de diciembre. Real = clientes con compra del mes (kpis.ccc). */
+const PLAN700={meta:700,desde:'2026-12-01',hasta:'2026-12-31'};
+function plan700(){
+  const K=DATA.kpis||{}, mes=(K.mesDesde||DATA.meta.ultimaFecha||'').slice(0,7), hoy=DATA.meta.ultimaFecha||'';
+  if(hoy>PLAN700.hasta) return '';
+  const vivo=mes===PLAN700.desde.slice(0,7), real=K.ccc||0, M=PLAN700.meta, p=real/M, falta=Math.max(0,M-real);
+  const dT=Math.max(1,K.diasHabilesMes||1), dP=Math.min(dT,K.diasTranscurridos||0), dR=Math.max(1,dT-dP+1), esp=dP/dT;
+  const col=p>=1?'good':(p>=esp*0.9?'warn':'bad');
+  const eqs=['Lucy','Juan'].map(k=>{ const sp=(DATA.porSupervisor||[]).find(s=>s.supervisor===SUP[k].nombre)||{}; return `<b>${k}</b> ${AR.format(sp.ccc||0)}`; }).join(' · ');
+  if(!vivo) return `<div class="sec"><h2>Plan Fin de Año · Cobertura</h2><span class="upd">arranca el 1/12</span></div>
+  <div class="card alert"><span class="ic">🎯</span><span class="tx">En diciembre hay que llegar a <b>${AR.format(M)} clientes con compra New PGA</b> (cualquier marca) para cobrar el <b>0,5% de la facturación de diciembre</b>. Referencia de este mes: <b>${AR.format(real)}</b> (${eqs}). Ojo: los ~40 de la zona Bernal ya no suman desde diciembre.</span></div>`;
+  return `<div class="sec"><h2>Plan Fin de Año · Cobertura</h2><span class="upd">diciembre · quedan ${dR} días</span></div>
+  <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card" style="padding:10px 12px"><div class="lab">Clientes con compra</div><div class="mid c-${col}">${AR.format(real)}<small style="font-size:13px;color:var(--muted);font-weight:600"> de ${AR.format(M)}</small></div><div class="note" style="margin:0">${Math.round(p*100)}% · esperado a hoy ${Math.round(esp*100)}%</div></div>
+    <div class="card" style="padding:10px 12px"><div class="lab">Faltan</div><div class="mid c-${falta?col:'good'}">${falta?AR.format(falta):'✓'}</div><div class="note" style="margin:0">${falta?`${Math.ceil(falta/dR)} clientes nuevos por día`:'meta cumplida'}</div></div>
+    <div class="card" style="padding:10px 12px"><div class="lab">Por equipo</div><div class="note" style="margin:6px 0 0;font-size:14px">${eqs}</div></div>
+  </div>
+  <div class="note" style="margin:4px 2px 0">Premio: 0,5% de la facturación New PGA de diciembre si se llega a ${AR.format(M)}. Filos, pilas y sachets cuentan solo con ½ cartel o más (el número de arriba cuenta cualquier compra). "Por día" = lo que falta repartido en los días hábiles que quedan.</div>`;
+}
+
 function pfpComoVamos(){
   const A=DATA.pfpAvance||DATA.pfp; if(!A||!(A.canales||A.surtido||A.sellOut)) return '';
   const cat=c=>RUB[c]||titulo(c);
@@ -1685,6 +1706,7 @@ function renderGer(){
       <div class="card"><div class="lab">Ticket · rechazos</div><div class="mid">${pesoC(K.ticket)}</div><div class="note">rechazos ${K.devPct}% de la venta</div></div>
     </div>
 
+    ${plan700()}
     ${pfpComoVamos()}
 
     <div class="sec"><h2>Qué mirar</h2><span class="upd">${al.length} avisos</span></div>
