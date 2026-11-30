@@ -720,7 +720,7 @@ function renderFocos(){
 
   /* 1) Concurso P&G (facturación) */
   { const G = eq==='Todos'?{objetivo:P.llave.meta,mtd:P.llave.mtd,tend:P.llave.tend}:P.grupos[eq==='Lucy'?'KAF':'Juan'];
-    if(G) focos.push({ic:'🏆', n:'Concurso P&G '+mesN, regla:'Facturación P&G c/IVA del mes contra el objetivo. Sin cobertura de sachets y pilas el premio se cobra al 50%.',
+    if(G) focos.push({ic:'🏆', n:'Concurso P&G '+mesN, regla:'Facturación P&G c/IVA del mes contra el objetivo.'+((P.vendedores||[]).some(v=>v.premio)?' Sin cobertura de sachets y pilas el premio se cobra al 50%.':' Premio del mes: ----- (a definir).'),
       v:G.mtd, o:G.objetivo, fmt:pesoC, proy:G.tend, falta:Math.max(0,G.objetivo-G.mtd), porDia:Math.max(0,G.objetivo-G.mtd)/Math.max(1,P.diasRestan), unidad:'' }); }
 
   /* 2) Filos y 3) Venus: objetivo = promedio de los meses del plan */
@@ -869,8 +869,8 @@ function minutoDeOro(v, conTags, fecha){
   /* 2) que salgo a buscar: clientes clave */
   const clave=hoyR.filter(c=>!c.hoy&&!(c.mes>0)).map(c=>({c,sc:(c.m3||0)+((window.FOCOS[k(c.c)]||[]).length?50000:0)+(c.otras?30000:0)})).sort((a,b)=>b.sc-a.sc).slice(0,6).map(x=>x.c);
   const queOfrecer=c=>{ const f=(window.FOCOS[k(c.c)]||[])[0]; if(f) return f.t; if(c.falta&&c.falta.length) return 'Le falta: '+c.falta.slice(0,2).join(', '); if(c.otras) return 'Nos compra otras líneas: entrar con P&G'; return c.m3>0?'Reponer (compraba '+pesoC(c.m3)+'/mes)':'Presentar P&G'; };
-  /* 3) focos fijos (Damian 17/11): PB2 + Venus (= UG2, la PB3 esta faltante), Sachets H&S y Pilas */
-  const FOCOS_DIA=[['PB2 + Venus',t=>t==='Venus'||(/^(Filos|Combo Filos)/.test(t)&&/UG2/.test(t)),'VENUS',['GILLETTE']],['Sachets H&S',t=>t==='Sachets H&S','HEAD AND SHOULDERS',[]],['Pilas',t=>t==='Pilas','PHILCO',[]]];
+  /* 3) focos fijos: Combo Filos + Venus (UG2/PB3, cuenta para Conquista Filos dic-ene), Sachets H&S y Pilas (Damian 17/11, renombrado 30/11) */
+  const FOCOS_DIA=[['Combo Filos + Venus',t=>t==='Venus'||(/^(Filos|Combo Filos)/.test(t)&&/UG2|PB3/.test(t)),'VENUS',['GILLETTE']],['Sachets H&S',t=>t==='Sachets H&S','HEAD AND SHOULDERS',[]],['Pilas',t=>t==='Pilas','PHILCO',[]]];
   const focos=FOCOS_DIA.map(([n,f,m,ex])=>({n,m,ex,c:hoyR.filter(c=>(window.FOCOS[k(c.c)]||[]).some(t=>f(t.t))).length}));
   /* 4) herramientas: combos vigentes del canal, acciones de New PGA por familia, y lo que NO hay que ofrecer (quiebres) */
   const canales=new Set(hoyR.map(c=>/autoserv/i.test(c.canal||'')?'Autoservicios':'Almacenes'));
@@ -898,7 +898,7 @@ function minutoDeOro(v, conTags, fecha){
       ${pedidos?`<div><span>Pedidos</span><b>${pedidos}</b><small>de ${hoyR.length} en ruta</small></div>`:''}
       ${cliDia!=null?`<div><span>Clientes a sumar</span><b>${cliDia}</b></div>`:''}
     </div>
-    ${v.premio?premioDetalle(v,P,faltaObj):''}`)}
+    ${v.premio?premioDetalle(v,P,faltaObj):(v.premio===null&&v.objetivo?`<div class="oropr" style="padding:8px 10px">💰 <b>Premio -----</b> (a definir): ${faltaObj>0?`te faltan <b>${pesoC(faltaObj)}</b> para tu objetivo (${pesoC(faltaObj/Math.max(1,P.diasRestan))} por día)`:`<b>¡Llegaste a tu objetivo!</b> Seguí sumando.`}</div>`:'')}`)}
     ${clave.length?Q(2,'¿Qué salgo a buscar?',clave.map(c=>`<div class="oroc"><b>${esc(c.c)} · ${esc(titulo(limpio(c.rs)))}</b><span>${esc(queOfrecer(c))}</span></div>`).join('')):''}
     ${Q(3,'¿Qué productos tengo en foco?',`<div class="orof">${focos.map(f=>`<span class="${f.c?'':'cero'}"><b>${f.n}</b>${f.c?` · ${f.c} cliente${f.c>1?'s':''} ${diaTxt}`:' · sin pendientes '+diaTxt}</span>`).join('')}</div>`)}
     ${Q(4,'¿Con qué herramientas cuento?',`${combos.map(c=>`<div class="oroln">🎁 <b>${esc(c.nombre)}</b>${c.diasParaVencer<=15?` · vence en ${c.diasParaVencer} días`:''}</div>`).join('')}
@@ -1664,7 +1664,7 @@ function renderGer(){
   </header>
   <main class="sheet">
     <div class="card">
-      <div class="row"><div class="lab">Meta de ${mesN} · empresa</div><div class="faltan">falta <b>${pesoC(Math.max(0,L.meta-L.mtd))}</b></div></div>
+      <div class="row"><div class="lab">${(P.vendedores||[]).some(v=>v.premio)?'Meta de '+mesN+' · empresa':'Objetivo de '+mesN+' · empresa (suma de vendedores · premio -----)'}</div><div class="faltan">falta <b>${pesoC(Math.max(0,L.meta-L.mtd))}</b></div></div>
       <div class="big">${pesoC(L.mtd)} <small>de ${pesoC(L.meta)}</small></div>
       ${barH(pL,sem(rL),esperado,'hoy: '+Math.round(esperado*100)+'%')}
       <div class="msg">${pL>=esperado?'<span class="c-good">Adelante del ritmo</span>':`<span class="c-bad">Atrás del ritmo (esperado a hoy ${Math.round(esperado*100)}%)</span>`}</div>
@@ -1766,7 +1766,7 @@ function renderGer(){
    criterio que el Minuto de oro) y se compara contra lo que trajo hoy. Vale para todo el equipo, haya o no
    cargado el compromiso. */
 const SNAP = {};
-const FOCOS_CIERRE=[['PB2 + Venus',t=>t==='Venus'||(/^(Filos|Combo Filos)/.test(t)&&/UG2/.test(t))],['Sachets H&S',t=>t==='Sachets H&S'],['Pilas',t=>t==='Pilas']];
+const FOCOS_CIERRE=[['Combo Filos + Venus',t=>t==='Venus'||(/^(Filos|Combo Filos)/.test(t)&&/UG2|PB3/.test(t))],['Sachets H&S',t=>t==='Sachets H&S'],['Pilas',t=>t==='Pilas']];
 function snapCargar(f){
   if(f in SNAP) return; SNAP[f]='cargando';
   fetch(WORKER_URL.replace(/\/api\/(data|vendedor)$/,'/api/plansnap')+'?antes='+f,{headers:pwHeaders(compPw())})
@@ -1870,7 +1870,7 @@ function renderSup(){
   const al = [];
   filas.filter(f=>f.nv.racha>=2).forEach(f=>al.push({ic:'⛔', o:-1, t:`<b>${esc(nombreV(f.v.nombre))}</b> lleva <b>${f.nv.racha} días hábiles seguidos sin venta</b> (${f.nv.sin} en el mes).`}));
   filas.filter(f=>f.v.objetivo && f.r<0.8).forEach(f=>al.push({ic:'🔴', o:0, t:`<b>${esc(nombreV(f.v.nombre))}</b> proyecta cerrar al <b>${Math.round(f.r*100)}%</b> del objetivo. Necesita <b>${pesoC(f.v.hoy)}/día</b> (su ritmo normal es ${pesoC(f.v.ritmoNecesario)}).`}));
-  filas.forEach(f=>{ const sin=f.cov.filter(c=>c.v===0).map(c=>c.n); if(sin.length) al.push({ic:'🟠', o:1, t:`<b>${esc(nombreV(f.v.nombre))}</b> todavía no tiene clientes de <b>${sin.join(' ni ')}</b> este mes (sin eso cobra el 50% del premio).`}); });
+  filas.forEach(f=>{ const sin=f.cov.filter(c=>c.v===0).map(c=>c.n); if(sin.length) al.push({ic:'🟠', o:1, t:`<b>${esc(nombreV(f.v.nombre))}</b> todavía no tiene clientes de <b>${sin.join(' ni ')}</b> este mes${(DATA.planDia.vendedores||[]).some(v=>v.premio)?' (sin eso cobra el 50% del premio)':''}.`}); });
   if(fHoy===hoyStr()) filas.forEach(f=>{ const h=f.hoy; if(h&&h.planificados>=10&&h.efectivos/h.planificados<0.1) al.push({ic:'🟡', o:2, t:`<b>${esc(nombreV(f.v.nombre))}</b>: hoy compraron ${h.efectivos} de ${h.planificados} clientes de su ruta.`}); });
   al.sort((a,b)=>a.o-b.o);
 
