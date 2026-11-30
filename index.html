@@ -1343,26 +1343,34 @@ function tablaEquipo(eq){
 
 /* ===================== ALCANCE: de los clientes que nos compraron algo, a cuantos llegamos con P&G ===================== */
 function renderAlcance(){
-  const P=DATA.planDia, app=document.getElementById('app'), eq=S.alcEq||'Todos', mesN=MESES[+P.mes.slice(5,7)-1];
+  const P=DATA.planDia, app=document.getElementById('app'), eq=S.alcEq||'Todos';
+  /* 30/11: selector de mes. Meses cerrados (desde oct) vienen resumidos del Worker en planDia.alcanceMeses */
+  const AMS=P.alcanceMeses||{}, mesesAlc=[...Object.keys(AMS).sort(),P.mes];
+  const mSel=mesesAlc.includes(S.alcMes)?S.alcMes:P.mes, AM=mSel===P.mes?null:AMS[mSel], mesN=MESES[+mSel.slice(5,7)-1];
   const filtro = eq==='Todos'?null:(v=>eqDe(v.grupo)===eq);
-  const cd = cobDoble(filtro);
+  const cobMes = f => { const vs=P.vendedores.filter(v=>v.grupo!=='Mayorista'&&(!f||f(v))); let c=0,g=0; vs.forEach(v=>{ const x=AM.vend[v.cod]; if(x){ c+=x.cm; g+=x.pg; } }); return {compradores:c, compraron:g, pC:c?g/c:0}; };
+  const cobDobleM = f => AM?cobMes(f):cobDoble(f);
+  const famDeM = o => { if(!AM) return famDe(o); if(o.tipo==='emp') return {ccc:AM.emp.ccc, fams:Object.entries(AM.emp.fam).filter(([f])=>f).map(([familia,clientes])=>({familia,clientes,venta:1}))};
+    const vs=P.vendedores.filter(v=>o.tipo==='vend'?v.cod===o.cod:eqDe(v.grupo)===o.eq); let ccc=0; const fm={}; vs.forEach(v=>{ const x=AM.vend[v.cod]; if(!x) return; ccc+=x.ccc; Object.entries(x.fam).forEach(([k,n])=>fm[k]=(fm[k]||0)+n); });
+    return {ccc, fams:Object.entries(fm).filter(([f])=>f).map(([familia,clientes])=>({familia,clientes,venta:1}))}; };
+  const cd = cobDobleM(filtro);
   /* por equipo (solo con "Toda la empresa") */
-  const eqs = eq==='Todos'?['Lucy','Juan'].map(k=>({k,d:cobDoble(v=>eqDe(v.grupo)===k)})):[];
+  const eqs = eq==='Todos'?['Lucy','Juan'].map(k=>({k,d:cobDobleM(v=>eqDe(v.grupo)===k)})):[];
   /* por vendedor */
-  const vends=P.vendedores.filter(v=>v.grupo!=='Mayorista'&&(!filtro||filtro(v))).map(v=>({v,d:cobDoble(x=>x.cod===v.cod)})).filter(x=>x.d.compradores>0).sort((a,b)=>b.d.pC-a.d.pC);
+  const vends=P.vendedores.filter(v=>v.grupo!=='Mayorista'&&(!filtro||filtro(v))).map(v=>({v,d:cobDobleM(x=>x.cod===v.cod)})).filter(x=>x.d.compradores>0).sort((a,b)=>b.d.pC-a.d.pC);
   const filaV = x => { const p=x.d.pC, s=p>=0.5?'good':(p>=0.25?'warn':'bad');
     return `<div class="arow"><div class="an">${esc(pila(x.v))}</div><div class="ab"><div class="abar"><i style="width:${Math.round(p*100)}%;background:${COL_EQ[eqDe(x.v.grupo)]}"></i></div></div>
       <div class="ap"><b>${Math.round(p*100)}%</b><span>${AR.format(x.d.compraron)} de ${AR.format(x.d.compradores)}</span></div></div>`; };
   /* penetracion por familia: de los que compran P&G, cuantos llevan cada familia */
-  const fd = famDe(eq==='Todos'?{tipo:'emp'}:{tipo:'eq',eq});
+  const fd = famDeM(eq==='Todos'?{tipo:'emp'}:{tipo:'eq',eq});
   const fams=(fd.fams||[]).filter(f=>f.venta>0).sort((a,b)=>b.clientes-a.clientes);
   const filaF = f => { const p=fd.ccc?f.clientes/fd.ccc:0;
     return `<div class="arow"><div class="an">${RUB[f.familia]||titulo(f.familia)}</div><div class="ab"><div class="abar"><i style="width:${Math.round(p*100)}%;background:#6a5acd"></i></div></div>
       <div class="ap"><b>${Math.round(p*100)}%</b><span>${AR.format(f.clientes)} · faltan ${AR.format(Math.max(0,fd.ccc-f.clientes))}</span></div></div>`; };
   /* matriz vendedor x familia */
-  const vf=P.vendedores.filter(v=>v.grupo!=='Mayorista'&&(!filtro||filtro(v))&&(DATA.fichas||{})[v.cod]);
-  const cols=FAM_ORD.filter(k=>vf.some(v=>((DATA.fichas[v.cod]||{}).familias||[]).some(x=>x.familia===k&&x.venta>0)));
-  const mat=vf.map(v=>{ const f=famDe({tipo:'vend',cod:v.cod}); return {v,ccc:f.ccc,m:Object.fromEntries(f.fams.map(x=>[x.familia,x.clientes]))}; }).filter(r=>r.ccc>0).sort((a,b)=>b.ccc-a.ccc);
+  const vf=P.vendedores.filter(v=>v.grupo!=='Mayorista'&&(!filtro||filtro(v))&&(AM?AM.vend[v.cod]:(DATA.fichas||{})[v.cod]));
+  const cols=FAM_ORD.filter(k=>vf.some(v=>AM?((AM.vend[v.cod]||{}).fam||{})[k]>0:((DATA.fichas[v.cod]||{}).familias||[]).some(x=>x.familia===k&&x.venta>0)));
+  const mat=vf.map(v=>{ const f=famDeM({tipo:'vend',cod:v.cod}); return {v,ccc:f.ccc,m:Object.fromEntries(f.fams.map(x=>[x.familia,x.clientes]))}; }).filter(r=>r.ccc>0).sort((a,b)=>b.ccc-a.ccc);
   const matriz=`<div class="mtx"><table><tr><th>Vendedor</th><th title="Clientes que compraron P&G">Cli.</th>${cols.map(k=>`<th title="${RUB[k]||titulo(k)}">${RUBC[k]||RUB[k]}</th>`).join('')}</tr>
     ${mat.map(r=>`<tr><td>${esc(pila(r.v))}</td><td>${r.ccc}</td>${cols.map(k=>{ const n=r.m[k]||0, p=n/r.ccc; return `<td><span class="pen" style="${penCol(p)}" title="${esc(nombreV(r.v.nombre))} · ${RUB[k]}: ${n} de ${r.ccc}">${Math.round(p*100)}%</span></td>`; }).join('')}</tr>`).join('')}</table></div>`;
 
@@ -1370,14 +1378,15 @@ function renderAlcance(){
   <header class="top">
     <div class="brand">${LOGO()}<div class="sub">Gerencia</div></div>
     <div class="hello">Alcance</div>
-    <div class="sub">${titulo(mesN)} · ¿a cuántos de nuestros clientes llegamos con P&G?</div>
+    <div class="sub">${titulo(mesN)}${AM?' (cerrado)':''} · ¿a cuántos de nuestros clientes llegamos con P&G?</div>
     ${gerNav()}
+    <div class="days" style="margin-top:8px">${mesesAlc.map(m=>`<button data-am="${m}" aria-pressed="${m===mSel}">${titulo(MESES[+m.slice(5,7)-1])}${m===P.mes?' (en curso)':''}</button>`).join('')}</div>
     <div class="days" style="margin-top:8px">${['Todos','Juan','Lucy'].map(k=>`<button data-a="${k}" aria-pressed="${k===eq}">${k==='Todos'?'Toda la empresa':'Equipo '+k}</button>`).join('')}</div>
   </header>
   <main class="sheet">
     <div class="ncard" style="--ac:#0b7285"><div class="nt">Alcance P&G</div>
       <div class="nb">${Math.round(cd.pC*100)}%</div>
-      <div class="ns">De los <b>${AR.format(cd.compradores)}</b> clientes que nos compraron algo este mes (cualquier empresa), a <b>${AR.format(cd.compraron)}</b> les vendimos P&G.</div>
+      <div class="ns">De los <b>${AR.format(cd.compradores)}</b> clientes que nos compraron algo ${AM?'en '+mesN:'este mes'} (cualquier empresa), a <b>${AR.format(cd.compraron)}</b> les vendimos P&G.</div>
       <div class="abar" style="height:12px;margin-top:10px"><i style="width:${Math.round(cd.pC*100)}%;background:#0b7285"></i></div>
       <div class="note">Faltan <b>${AR.format(cd.compradores-cd.compraron)}</b> clientes que ya nos compran otras líneas: entrar con P&G ahí es lo más fácil.</div>
       ${eqs.length?`<div style="margin-top:12px">${eqs.map(x=>`<div class="arow"><div class="an">Equipo ${x.k}</div><div class="ab"><div class="abar"><i style="width:${Math.round(x.d.pC*100)}%;background:${COL_EQ[x.k]}"></i></div></div><div class="ap"><b>${Math.round(x.d.pC*100)}%</b><span>${AR.format(x.d.compraron)} de ${AR.format(x.d.compradores)}</span></div></div>`).join('')}</div>`:''}
@@ -1385,11 +1394,12 @@ function renderAlcance(){
     <div class="card"><div class="lab">Alcance P&G por vendedor</div><div class="note" style="margin:2px 0 8px">De sus clientes que compraron algo, a cuántos les vendió P&G.</div>${vends.map(filaV).join('')}</div>
     <div class="card"><div class="lab">Penetración por familia</div><div class="note" style="margin:2px 0 8px">De los <b>${AR.format(fd.ccc)}</b> clientes que compraron P&G${eq==='Todos'?' (todos los canales, incluye mayoristas y depósito)':''}, cuántos llevaron cada familia.</div>${fams.map(filaF).join('')}</div>
     <div class="card"><div class="lab">Penetración por vendedor y familia</div><div class="note" style="margin:2px 0 4px">Más oscuro = más clientes del vendedor llevan esa familia.</div>${matriz}</div>
-    <div class="note" style="margin:10px 2px 18px">Universo del 3.0: sin los clientes que P&G atiende el KAF (duplicados de Juan). "Compraron algo" = cualquier venta del mes, de cualquier empresa.</div>
+    <div class="note" style="margin:10px 2px 18px">${AM?`Mes cerrado: se mide con las rutas de hoy (sin Cecilia, que salió en diciembre). `:''}Universo del 3.0: sin los clientes que P&G atiende el KAF (duplicados de Juan). "Compraron algo" = cualquier venta del mes, de cualquier empresa.</div>
   </main>
   <nav class="bottom"><div class="in">${navTabs()}</div></nav>`;
   window.scrollTo({top:0}); bindTabs(); bindGerNav();
   document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ S.alcEq=b.dataset.a; render(); });
+  document.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>{ S.alcMes=b.dataset.am; render(); });
 }
 
 /* sub-navegación de Gerencia: Cómo vamos · Historial · PFP y MSU */
