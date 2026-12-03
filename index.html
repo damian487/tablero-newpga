@@ -2222,9 +2222,11 @@ function renderSup(){
         <div class="ln"><b>${pesoC(v.mtd)}</b>${v.objetivo?` de ${pesoC(v.objetivo)}`:''} · hoy <b>${h?pesoC(h.venta):'—'}</b>${h?` (${h.efectivos}/${h.planificados} compraron)`:''}</div>
         ${v.objetivo?barH(f.pct,s,esperado,''):''}
         ${compOk?(()=>{ const c=compDe(v.cod,fComp); return `<div class="note" style="margin-top:10px;border-radius:9px;padding:7px 9px;background:${c?'#eaf6ec':'#fdf0e6'}">${c?`🤝 Se comprometió (${esc(c.hora)}): <b>${c.ped} pedidos</b> y <b>${c.cli} clientes nuevos</b>${c.meta?' para traer '+pesoC(c.meta):''}`:'🤝 Sin compromiso registrado en el servidor'}</div>`; })():''}
-        ${(()=>{ const cs=new Map(), tot=new Set(); DATA.planDia.clientes.forEach(c=>{ if(c.v!==v.cod) return; tot.add(c.c); if(esDupKaf(c)) cs.set(c.c,c); }); const au=[...cs.values()].filter(c=>/autoservicio/i.test(c.canal||'')).length;
-          /* 3/12 (Damian): aclarar que es sobre TODA la cartera (todos los dias de visita), no sobre la ruta de hoy */
-          return cs.size?`<div class="note" style="margin-top:10px;background:#f1ebfb;color:#5b3596;border-radius:9px;padding:7px 9px">🔁 <b>${cs.size}</b> de los <b>${tot.size}</b> clientes de su cartera (todos los días de la semana; ${au} autoservicios) los atiende el KAF en P&G: los visita solo por Pepsico</div>`:''; })()}
+        ${(()=>{ /* 3/12 (Damian): solo la RUTA DE HOY (mismo criterio que "Ruta de hoy": dia de visita + frecuencia): cuantos de esos clientes los atiende el KAF en P&G */
+          const f=hoyStr(), dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()];
+          const hoyR=new Map(), cs=new Map(); DATA.planDia.clientes.forEach(c=>{ if(c.v!==v.cod||!(c.d||'').split(' ').includes(dc)||!esVisita(c.fr,c.pv,f)) return; hoyR.set(c.c,c); if(esDupKaf(c)) cs.set(c.c,c); });
+          const au=[...cs.values()].filter(c=>/autoservicio/i.test(c.canal||'')).length;
+          return cs.size?`<div class="note" style="margin-top:10px;background:#f1ebfb;color:#5b3596;border-radius:9px;padding:7px 9px">🔁 Ruta de hoy: <b>${cs.size}</b> de los <b>${hoyR.size}</b> clientes${au?` (${au} autoservicios)`:''} los atiende el KAF en P&G: los visita solo por Pepsico</div>`:''; })()}
         ${gv?(()=>{ const gg=gpsVend(v.cod,hoyStr()), x=gg?rutaSplit(v.cod,gg):null;
           if(!x||!x.ruta) return `<div class="note" style="margin-top:12px;background:var(--bg);border-radius:9px;padding:7px 9px">🛰️ Hoy: pasó <b>${gv.paso}</b> (de ${gv.cartera} de su ruta) · entró <b>${gv.entro}</b> · <b>${gv.conPedido} con pedido</b>${gv.ventaCalle?' · '+pesoC(gv.ventaCalle):''} · salió ${horaDe(gv.arranque)}${gv.sinVisita?` · <span class="c-bad">${gv.sinVisita} de la ruta sin visitar</span>`:''}</div>`;
           const s2=x.efect>=0.5?'good':(x.efect>=0.25?'warn':'bad');
