@@ -1546,6 +1546,13 @@ function pfpDetalle(F){
     </div>
     ${F.gateCobranza&&F.gateCobranza.nota?`<div class="note">⚠️ ${esc(F.gateCobranza.nota)}</div>`:''}
   </div>
+  ${(()=>{ /* 3/12 Damian: los importes en pesos de los retornos van solo aca (PFP con clave) */
+    const mes=DATA.planDia.mes, mesN=MESES[+mes.slice(5,7)-1], giv=((F.sellIn.facturasPorMes)||{})[mes]||0, real=(DATA.kpis&&DATA.kpis.ccc)||0;
+    return `<div class="card">
+      <div class="row"><div class="lab">Plan Fin de Año de Cobertura · ${mesN.toLowerCase()}</div><span class="pill t-${real>=700?'green':'amber'}">${AR.format(real)} de 700 clientes</span></div>
+      <div class="big">${pesoC(giv*0.005)} <small>si se llega a 700</small></div>
+      <div class="note">0,5% de lo comprado a P&G en ${mesN.toLowerCase()} (${pesoC(giv)} hasta hoy; sube con las compras del mes). Clientes con compra New PGA en el mes; filos, pilas y sachets cuentan desde ½ cartel.</div>
+    </div>`; })()}
   <details class="card" open><summary>Sell-out por categoría (MSU) <span class="sm">90% = 70% del premio · 100% = todo</span></summary><div class="in"><table>
     <thead><tr><th>Categoría</th><th class="n">Obj.</th><th class="n">Real</th><th class="n">%</th><th class="n">Premio</th></tr></thead><tbody>
     ${(F.sellOut||[]).slice().sort((a,b)=>b.pctAlcance-a.pctAlcance).map(c=>`<tr><td>${esc(cat(c.categoria))}</td><td class="n">${c.objetivoMSU}</td><td class="n">${c.realMSU}</td><td class="n c-${sem(c.pctAlcance/100)}">${c.pctAlcance}%</td><td class="n">${pesoC(c.premio)}</td></tr>`).join('')}
@@ -1973,7 +1980,7 @@ function enJuego(vends){
   const nomCat = c=>({'AFEITADO Y CUIDADO DE LA BARBA':'Afeitado','CUIDADO DEL CABELLO':'Cabello','CUIDADO FEMENINO':'Femenino','PILAS Y BATERIAS':'Pilas','CUIDADO DE LA ROPA':'Ropa','CUIDADO ORAL':'Oral','CUIDADO DEL BEBE':'Bebé','DESODORANTES':'Desodorantes'})[c]||c;
   const fila = (ok, t, det, pct) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
       <div><b>${ok?'✅':'🎯'} ${t}</b><div class="note" style="margin:1px 0 0">${det}</div></div>
-      <div style="text-align:right;white-space:nowrap"><b>${pct}</b><div class="note" style="margin:1px 0 0">≈ ${pesoC(SI*parseFloat(pct.replace(',','.'))/100)}</div></div></div>`;
+      <div style="text-align:right;white-space:nowrap"><b>${pct}</b><div class="note" style="margin:1px 0 0">de lo comprado</div></div></div>`;
   const falta = c=>Math.max(0,c.objetivo-c.real);
   /* Plan Fin de Año de Cobertura: 700 PDV con compra en el mes (cualquier marca New PGA) -> 0,5% del GIV del mes */
   const cobMeta = 700, cobReal = (DATA.kpis&&DATA.kpis.ccc)||0;
@@ -1983,7 +1990,7 @@ function enJuego(vends){
   return `<div class="card" style="border:2px solid #e8a317">
     <div class="row"><div class="lab">💰 Qué está en juego · ${mesN}</div><div class="faltan">retornos de P&G</div></div>
     ${conPFP ? `
-    <div class="note" style="margin-top:2px">P&G devuelve un % de lo que le compramos si llegamos a estos resultados. Lo comprado en el trimestre: <b>${pesoC(SI)}</b>.</div>
+    <div class="note" style="margin-top:2px">P&G devuelve un % de lo que le compramos si llegamos a estos resultados.</div>
     <div style="margin-top:8px;font-weight:700">1 · Cierre del PFP Oct-Dic <span class="note" style="font-weight:400">(cierra el ${fdate(F.vigenciaHasta)}${F.diasRestanTrim!=null?' · quedan '+F.diasRestanTrim+' días':''})</span></div>
     ${fila(al.real>=al.objetivo,'Almacenes',`${AR.format(al.real)} de ${AR.format(al.objetivo)} clientes únicos · ${al.real>=al.objetivo?'logrado':'faltan <b>'+AR.format(falta(al))+'</b>'}`,'0,7%')}
     ${fila(aa.real>=aa.objetivo,'Autoservicios',`${AR.format(aa.real)} de ${AR.format(aa.objetivo)} clientes únicos · ${aa.real>=aa.objetivo?'logrado':'faltan <b>'+AR.format(falta(aa))+'</b>'}`,'0,3%')}
@@ -1995,7 +2002,7 @@ function enJuego(vends){
     <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
       <div><b>${cobReal>=cobMeta?'✅':'🎯'} ${AR.format(cobReal)} de ${cobMeta} clientes</b> con compra New PGA en ${mesN.toLowerCase()} · faltan <b>${AR.format(Math.max(0,cobMeta-cobReal))}</b>
         <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEq)}</b>. Filos, pilas y sachets cuentan solo con ½ cartel o más.</div></div>
-      <div style="text-align:right;white-space:nowrap"><b>0,5%</b><div class="note" style="margin:1px 0 0">de lo comprado en ${mesN.toLowerCase()}${giv?' ≈ '+pesoC(giv*0.005):''}</div></div></div>
+      <div style="text-align:right;white-space:nowrap"><b>0,5%</b><div class="note" style="margin:1px 0 0">de lo comprado en ${mesN.toLowerCase()}</div></div></div>
     ${barH(pCob, pCob>=1?'good':pCob>=((P.diasMes-P.diasRestan)/P.diasMes)?'warn':'bad', (P.diasMes-P.diasRestan)/P.diasMes, '')}
     ${(()=>{ /* 3/12: Conquistá Filos (dic-26 + ene-27): bimestral, pero diciembre es el mes para trabajarlo.
        Meta interna de tiendas con combo de filos: 253 (P&G pide 20% de la cobertura = ~201); por equipo Lucy 78 / Juan 175 (Excel Plan Conquista Filos). */
@@ -2011,7 +2018,7 @@ function enJuego(vends){
         <div style="text-align:right;white-space:nowrap"><b>3 pilares</b><div class="note" style="margin:1px 0 0">P&G puntúa</div></div></div>
       ${barH(pF, pF>=0.5?'good':pF>=0.25?'warn':'bad', 0.5, '')}
       <div class="note" style="margin-top:4px">1) Combos UG2/PB3 + Venus en el 20% de las tiendas · 2) Fotos con el material (exhibidor, ganchera, clipstrip) en 10 tiendas cuando llegue · 3) Vender más filos que en jul-sep (desde +10% triplica los puntos).</div>`; })()}
-    <div class="note" style="margin-top:6px">Los montos son aproximados con lo comprado hasta hoy (suben con las compras del mes). El cobro depende además del estado de cuenta con P&G (pagos en término).</div>
+    <div class="note" style="margin-top:6px">El cobro depende además del estado de cuenta con P&G (pagos en término).</div>
   </div>`;
 }
 
