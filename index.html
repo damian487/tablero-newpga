@@ -512,7 +512,7 @@ function render(){
 
   bindTabs();
   document.getElementById('vsel').onchange = e=>{ S.vend=e.target.value; ls.set('v3vend',S.vend); render(); };
-  { const vb=document.getElementById('volverSup'); if(vb) vb.onclick=()=>{ S.desdeSup=false; S.modo='sup'; ls.set('v3modo','sup'); render(); }; }
+  { const vb=document.getElementById('volverSup'); if(vb) vb.onclick=()=>{ S.desdeSup=false; S.volverA=S.vend; S.modo='sup'; ls.set('v3modo','sup'); render(); }; }
   { const ob=document.getElementById('oroOk'); if(ob) ob.onclick=()=>{ const o=S.oro||{}, item={ped:o.ped||0, cli:o.cli||0, meta:metaBase||0, hora:new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})+(maniana?' del '+fdate(hoy):'')};
       const key='v3plan|'+v.cod+'|'+fecha; ls.set(key, compTxt(item)); S.compEstado='enviando'; reRender();
       compGuardar(v.cod, fecha, item).then(()=>{ S.compEstado='ok'; reRender(); }).catch(()=>{ S.compEstado='error'; compEncolar(v.cod, fecha, item); reRender(); }); };
@@ -1976,7 +1976,7 @@ function renderFichaV(){
   <nav class="bottom"><div class="in">${navTabs()}</div></nav>`;
   window.scrollTo({top:0});
   bindTabs();
-  document.getElementById('fback').onclick = ()=>{ S.modo='sup'; render(); };
+  document.getElementById('fback').onclick = ()=>{ S.volverA=(S.modo==='fic'?S.ficha:null); S.modo='sup'; render(); };
 }
 
 /* 3/12 (Damian): FICHA DEL EQUIPO para la reunion grupal (diaria o de cierre de mes): como viene el equipo, ranking de vendedores,
@@ -2066,7 +2066,7 @@ function renderFichaEq(){
   <nav class="bottom"><div class="in">${navTabs()}</div></nav>`;
   window.scrollTo({top:0});
   bindTabs();
-  document.getElementById('fback').onclick = ()=>{ S.modo='sup'; render(); };
+  document.getElementById('fback').onclick = ()=>{ S.volverA=(S.modo==='fic'?S.ficha:null); S.modo='sup'; render(); };
 }
 
 function enJuego(vends){
@@ -2284,6 +2284,8 @@ function renderSup(){
   bindTabs();
   document.getElementById('ssel').onchange = e=>{ S.sup=e.target.value; ls.set('v3sup',S.sup); render(); };
   document.querySelectorAll('.go').forEach(b=>b.onclick=()=>{ if(b.id==='ficheq'){ S.modo='ficeq'; return render(); } if(b.dataset.f){ S.ficha=b.dataset.f; S.modo='fic'; return render(); } S.desdeSup=true; S.vend=b.dataset.v; S.modo='vend'; ls.set('v3vend',S.vend); ls.set('v3modo','vend'); render(); });
+  /* 3/12: al volver de 'Ver su dia' o de la ficha, quedar en la tarjeta de ese vendedor */
+  if(S.volverA){ const bt=document.querySelector(`.go[data-v="${S.volverA}"]`); S.volverA=null; if(bt) setTimeout(()=>bt.closest('.card').scrollIntoView({block:'start'}),30); }
 }
 function detalleMixEquipo(supNombre){
   const M=(DATA.porEquipoMF||{})[supNombre]; if(!M||!M.familias) return '';
