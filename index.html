@@ -2119,9 +2119,22 @@ function enJuego(vends){
       <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
         <div><b>${cli>=253?'✅':'🎯'} ${AR.format(cli)} tiendas con combo de filos</b> en ${mesN.toLowerCase()} · meta de los 2 meses <b>253</b>
           <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEqF)}</b> de <b>${metaEq}</b>. Diciembre es el mes para hacer la base: en enero baja la actividad.</div></div>
-        <div style="text-align:right;white-space:nowrap"><b>3 pilares</b><div class="note" style="margin:1px 0 0">P&G puntúa</div></div></div>
+        </div>
       ${barH(pF, pF>=0.5?'good':pF>=0.25?'warn':'bad', 0.5, '')}
-      <div class="note" style="margin-top:4px">1) Combos UG2/PB3 + Venus en el 20% de las tiendas · 2) Fotos con el material (exhibidor, ganchera, clipstrip) en 10 tiendas cuando llegue · 3) Vender más filos que en jul-sep (desde +10% triplica los puntos).</div>`; })()}
+      <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Ver los 3 pilares y cómo se suman puntos</summary>
+        <div style="font-size:13px;line-height:1.45;margin-top:6px">
+          <div><b>1 · Ejecución — 100 puntos (excluyente)</b><br>Fotos con la app Timestamp en <b>10 tiendas distintas</b> con el material de filos colocado, antes del 31/01. Las 3 tiendas con exhibidor llevan el kit completo (exhibidor + ganchera + clipstrip); las otras 7, ganchera + clipstrip. <b>Sin este pilar no se entra al ranking.</b></div>
+          <div style="margin-top:6px"><b>2 · Distribución — 15 puntos (todo o nada)</b><br>Combos <b>UG2 + Venus</b> y <b>PB3 + Venus</b> en al menos el <b>20% de las tiendas</b> que compran en dic-ene. Nuestra meta interna es 25% (253 tiendas) para ir con margen.</div>
+          <div style="margin-top:6px"><b>3 · Sell Out — 10 puntos base + extra</b><br>Se compara el promedio de MSU de filos de dic-ene contra el de jul-sep (índice Ix, 100 = igual).
+            <ul style="margin:4px 0 0 18px;padding:0">
+              <li>Cada punto de Ix arriba de 100 suma <b>+1 punto</b>.</li>
+              <li>Ix entre 105 y 109: el extra se <b>duplica</b>.</li>
+              <li>Ix de 110 o más: el extra se <b>triplica</b>.</li>
+            </ul>
+            <table style="margin-top:4px;border-collapse:collapse;font-size:12px"><tr><th style="text-align:left;padding:2px 8px 2px 0">Ix</th><td style="padding:2px 8px">101</td><td style="padding:2px 8px">105</td><td style="padding:2px 8px">110</td></tr><tr><th style="text-align:left;padding:2px 8px 2px 0">Puntos</th><td style="padding:2px 8px">11</td><td style="padding:2px 8px">20</td><td style="padding:2px 8px"><b>40</b></td></tr></table>
+            <div class="note" style="margin:3px 0 0">Pasar de 105 a 110 duplica los puntos de este pilar: ahí está la diferencia en el ranking.</div></div>
+          <div class="note" style="margin-top:6px">Ranking con datos de Thalamus; desempate por Ix y después por % de combos. Premio: una moto para los 20 mejores distribuidores, que se sortea entre los vendedores que mejor trabajen el plan.</div>
+        </div></details>`; })()}
   </div>`;
 }
 
