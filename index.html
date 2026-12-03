@@ -1882,7 +1882,10 @@ function diasMesVend(cod, mes){
   const RD = DATA.reporteDiario||{};
   return Object.keys(RD).filter(f=>f.startsWith(mes) && ((RD[f].kpis||{}).ccc||0)>0).sort().map(f=>{
     const x=(RD[f].porVendedor||[]).find(r=>String(r.cod)===String(cod))||{};
-    return {f, v:x.ventaBruta||0, ef:x.efectivos||0, pl:x.planificados||0};
+    /* 3/12: la ruta REAL de esa fecha (respeta mensuales/quincenales), no todos los asignados a ese dia de la semana */
+    const dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()];
+    const pl=new Set(((DATA.planDia||{}).clientes||[]).filter(c=>c.v===String(cod)&&(c.d||'').split(' ').includes(dc)&&esVisita(c.fr,c.pv,f)).map(c=>c.c)).size;
+    return {f, v:x.ventaBruta||0, ef:x.efectivos||0, pl:pl||x.planificados||0};
   });
 }
 function renderFichaV(){
@@ -1969,7 +1972,7 @@ function renderFichaV(){
     </div>
     <div class="sec"><h2>📅 Día a día de ${mesN.toLowerCase()}</h2><span class="upd">venta P&G del día y acumulado</span></div>
     <div class="card" style="padding:8px 10px">${dias.length?`<table><thead><tr><th>Día</th><th class="n">Venta</th><th></th><th class="n">Compraron</th><th class="n">Acumulado</th></tr></thead><tbody>${filasD}</tbody></table>
-      <div class="note">Necesita ${pesoC(necDia)} por día para llegar. ⛔ = día sin venta (menos de $20k). "Compraron" = clientes de la ruta del día que compraron.</div>`:'<div class="note">Todavía no hay días cargados este mes.</div>'}</div>
+      <div class="note">Necesita ${pesoC(necDia)} por día para llegar. ⛔ = día sin venta (menos de $20k). "Compraron" = clientes de su cartera que compraron ese día, sobre los clientes que le tocaba visitar en esa fecha (los mensuales y quincenales cuentan solo la semana que les toca).</div>`:'<div class="note">Todavía no hay días cargados este mes.</div>'}</div>
     ${cierre?`<div class="sec"><h2>🏁 Cierre del mes anterior</h2></div>${cierre}`:''}
     <div class="note" style="margin:10px 2px 18px">Datos al ${fdate(DATA.meta&&DATA.meta.ultimaFecha||'')}.</div>
   </main>
