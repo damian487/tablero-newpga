@@ -2209,25 +2209,6 @@ function renderSup(){
       ${gpsNoSal.length?`<div class="tag t-red" style="margin-top:8px;display:inline-block">🚫 Sin recorrido hoy: ${gpsNoSal.map(x=>esc(nombreV(x.nombre||x.cod).split(' ')[0])).join(', ')}</div>`:''}
       <div class="note">Entró = parada de 3 min o más. Se actualiza cada hora (depende de la PC de la oficina).</div></div>`:(gpsEq===undefined?'<div class="card note">🛰️ Buscando los recorridos GPS de hoy…</div>':'')}
 
-    ${(()=>{ if(sup.grupo!=='Juan') return ''; /* todo el equipo de Juan comparte clientes con el KAF: P&G lo vende el KAF, Juan va solo por Pepsico */
-      const ok=new Set(P.vendedores.filter(v=>v.grupo==='Juan').map(v=>v.cod)), uni=new Set(), dup=new Map(); let vis=0;
-      const visto=new Set(); P.clientes.forEach(c=>{ if(!ok.has(c.v)) return; uni.add(c.c); if(esDupKaf(c)){ dup.set(c.c,c); (c.d||'Lu').split(' ').filter(Boolean).forEach(d=>{ const kk=c.c+'|'+d; if(visto.has(kk)) return; visto.add(kk); vis+=(c.fr==='Quincenal'?2.15:c.fr==='Mensual'?1:4.3); }); } });
-      if(!dup.size) return '';
-      const au=[...dup.values()].filter(c=>/autoservicio/i.test(c.canal||'')).length, porV={}; dup.forEach(c=>porV[c.v]=(porV[c.v]||0)+1);
-      const top=Object.entries(porV).sort((a,b)=>b[1]-a[1]).map(([cod,n])=>`${esc(nombreV((P.vendedores.find(v=>v.cod===cod)||{}).nombre||cod).split(' ')[0])} ${n}`).join(' · ');
-      return `<div class="card" style="border:2px solid #7b4fc9">
-        <div class="lab" style="color:#6a3fb5">🔁 Clientes compartidos con el KAF</div>
-        <div class="mid">${AR.format(dup.size)} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${AR.format(uni.size)} clientes de la cartera, todos los días (${Math.round(dup.size/uni.size*100)}%)</small></div>
-        <div class="note">${au} son autoservicios. En P&G los atiende el KAF, así que el equipo los visita <b>solo por Pepsico</b>: son unas <b>${AR.format(Math.round(vis))} visitas al mes</b> que no pueden sumar venta P&G.</div>
-        <div class="note" style="margin-top:6px">Por vendedor: ${top}</div>
-        <div class="note" style="margin-top:4px">No cuentan en la cobertura P&G del 3.0. En el mapa y en la ruta aparecen en violeta.</div>
-        ${(()=>{ const vs=P.vendedores.filter(v=>v.grupo==='Juan'), filas=vs.map(v=>({v, s:kafSemana(v.cod)})).filter(x=>x.s.some(d=>d.dup)); if(!filas.length) return '';
-          const dias=filas[0].s.map(d=>d), tot=dias.map((d,i)=>({dup:filas.reduce((a,x)=>a+x.s[i].dup,0), ruta:filas.reduce((a,x)=>a+x.s[i].ruta,0)}));
-          return `<div style="margin-top:10px;font-weight:700;color:#6a3fb5">Esta semana, día por día (clientes del KAF / ruta del día)</div>
-          <table style="margin-top:4px"><thead><tr><th>Vendedor</th>${dias.map(d=>`<th class="n">${d.dc} ${fdate(d.f)}</th>`).join('')}</tr></thead><tbody>
-          ${filas.map(x=>`<tr><td>${esc(nombreV(x.v.nombre).split(' ')[0])}</td>${x.s.map(d=>`<td class="n${d.f===hoyStr()?' me':''}"><b>${d.dup}</b>/${d.ruta}</td>`).join('')}</tr>`).join('')}
-          <tr class="me"><td>Equipo</td>${tot.map(t=>`<td class="n"><b>${t.dup}</b>/${t.ruta}</td>`).join('')}</tr></tbody></table>
-          <div class="note">Mismo criterio que "Ruta de hoy" (día de visita y frecuencia). Los quincenales y mensuales cuentan solo la semana que les toca, por eso los números cambian cada semana: la tabla se rearma sola con la semana en curso.</div>`; })()}</div>`; })()}
     ${cierreSeccion(vends, (DATA.intradia&&DATA.intradia.fecha)||fHoy)}
     <div class="sec"><h2>Mi equipo</h2><span class="upd">primero los que más necesitan ayuda</span></div>
     <button class="go" id="ficheq" style="width:100%;margin:0 0 10px;background:#0b2a4a">👥 Ficha del equipo para la reunión grupal</button>
@@ -2276,6 +2257,24 @@ function renderSup(){
       ${filas.slice().sort((a,b)=>b.v.mtd-a.v.mtd).map(f=>`<tr><td>${esc(nombreV(f.v.nombre))}</td><td class="n">${pesoC(f.v.mtd)}</td><td class="n c-${sem(f.r)}">${f.v.objetivo?Math.round(f.pct*100)+'%':'—'}</td><td class="n ${f.nv.sin?'c-bad':'c-good'}"><b>${f.nv.sin}</b>/${f.nv.dias}</td><td class="n">${pesoC(f.nv.prom)}</td></tr>`).join('')}
       </tbody></table><div class="note">Sin venta = días hábiles del mes con venta menor a $20.000. Prom./día = venta del mes ÷ días hábiles transcurridos.</div></div></details>
     ${detalleMixEquipo(sup.nombre)}
+    ${(()=>{ if(sup.grupo!=='Juan') return ''; /* 3/12: desplegable de consulta al final de 'Ver detalle'. Todo el equipo de Juan comparte clientes con el KAF: P&G lo vende el KAF, Juan va solo por Pepsico */
+      const ok=new Set(P.vendedores.filter(v=>v.grupo==='Juan').map(v=>v.cod)), uni=new Set(), dup=new Map(); let vis=0;
+      const visto=new Set(); P.clientes.forEach(c=>{ if(!ok.has(c.v)) return; uni.add(c.c); if(esDupKaf(c)){ dup.set(c.c,c); (c.d||'Lu').split(' ').filter(Boolean).forEach(d=>{ const kk=c.c+'|'+d; if(visto.has(kk)) return; visto.add(kk); vis+=(c.fr==='Quincenal'?2.15:c.fr==='Mensual'?1:4.3); }); } });
+      if(!dup.size) return '';
+      const au=[...dup.values()].filter(c=>/autoservicio/i.test(c.canal||'')).length, porV={}; dup.forEach(c=>porV[c.v]=(porV[c.v]||0)+1);
+      const top=Object.entries(porV).sort((a,b)=>b[1]-a[1]).map(([cod,n])=>`${esc(nombreV((P.vendedores.find(v=>v.cod===cod)||{}).nombre||cod).split(' ')[0])} ${n}`).join(' · ');
+      return `<details class="card" style="border:2px solid #7b4fc9"><summary>🔁 Clientes compartidos con el KAF <span class="sm">${AR.format(dup.size)}</span></summary><div class="in">
+        <div class="mid">${AR.format(dup.size)} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${AR.format(uni.size)} clientes de la cartera, todos los días (${Math.round(dup.size/uni.size*100)}%)</small></div>
+        <div class="note">${au} son autoservicios. En P&G los atiende el KAF, así que el equipo los visita <b>solo por Pepsico</b>: son unas <b>${AR.format(Math.round(vis))} visitas al mes</b> que no pueden sumar venta P&G.</div>
+        <div class="note" style="margin-top:6px">Por vendedor: ${top}</div>
+        <div class="note" style="margin-top:4px">No cuentan en la cobertura P&G del 3.0. En el mapa y en la ruta aparecen en violeta.</div>
+        ${(()=>{ const vs=P.vendedores.filter(v=>v.grupo==='Juan'), filas=vs.map(v=>({v, s:kafSemana(v.cod)})).filter(x=>x.s.some(d=>d.dup)); if(!filas.length) return '';
+          const dias=filas[0].s.map(d=>d), tot=dias.map((d,i)=>({dup:filas.reduce((a,x)=>a+x.s[i].dup,0), ruta:filas.reduce((a,x)=>a+x.s[i].ruta,0)}));
+          return `<div style="margin-top:10px;font-weight:700;color:#6a3fb5">Esta semana, día por día (clientes del KAF / ruta del día)</div>
+          <table style="margin-top:4px"><thead><tr><th>Vendedor</th>${dias.map(d=>`<th class="n">${d.dc} ${fdate(d.f)}</th>`).join('')}</tr></thead><tbody>
+          ${filas.map(x=>`<tr><td>${esc(nombreV(x.v.nombre).split(' ')[0])}</td>${x.s.map(d=>`<td class="n${d.f===hoyStr()?' me':''}"><b>${d.dup}</b>/${d.ruta}</td>`).join('')}</tr>`).join('')}
+          <tr class="me"><td>Equipo</td>${tot.map(t=>`<td class="n"><b>${t.dup}</b>/${t.ruta}</td>`).join('')}</tr></tbody></table>
+          <div class="note">Mismo criterio que "Ruta de hoy" (día de visita y frecuencia). Los quincenales y mensuales cuentan solo la semana que les toca, por eso los números cambian cada semana: la tabla se rearma sola con la semana en curso.</div>`; })()}</div></details>`; })()}
     <div class="note" style="margin:10px 2px 18px">Versión de prueba del Tablero 3.0. Datos al ${fdate(DATA.meta&&DATA.meta.ultimaFecha||'')}.</div>
   </main>
   <nav class="bottom"><div class="in">${navTabs()}</div></nav>`;
