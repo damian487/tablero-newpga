@@ -340,7 +340,7 @@ function LOGO(){ const m=ls.get('v3logo')||'ambos'; const beta='<span class="bet
   const inner = m==='texto' ? 'New <b>PGA</b>'+beta : m==='newpga' ? np+beta : m==='lp' ? lp+'<span>New <b>PGA</b></span>'+beta : lp+np+beta;
   return '<div class="logo" title="Tocá para probar otro logo">'+inner+'</div>'; }
 document.addEventListener('click',e=>{ if(!e.target.closest('.logo')) return; const m=ls.get('v3logo')||'ambos'; ls.set('v3logo',LOGOS[(LOGOS.indexOf(m)+1)%LOGOS.length]); reRender(); });
-function bindTabs(){ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ S.modo=b.dataset.m; ls.set('v3modo',S.modo); render(); }); }
+function bindTabs(){ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ S.desdeSup=false; S.modo=b.dataset.m; ls.set('v3modo',S.modo); render(); }); }
 const barH = (p,s,mark,markLbl)=>`<div class="bar"><div class="fill b-${s}" style="width:${Math.min(100,Math.max(0,p*100)).toFixed(1)}%"></div>${mark!=null?`<div class="mark" style="left:${Math.min(100,mark*100).toFixed(1)}%"><span>${markLbl||''}</span></div>`:''}</div>`;
 
 /* ---------- índices de oportunidades por cliente (de los distintos focos) ---------- */
@@ -452,6 +452,7 @@ function render(){
   <header class="top">
     <div class="brand">${LOGO()}
       <select class="vsel" id="vsel">${P.vendedores.map(x=>`<option value="${x.cod}"${x.cod===v.cod?' selected':''}>${x.cod} · ${esc(nombreV(x.nombre))}</option>`).join('')}</select></div>
+    ${S.desdeSup&&!MODO_VEND?`<button class="vsel" id="volverSup" style="margin:6px 0 2px;cursor:pointer">← Volver al equipo ${esc(S.sup)}</button>`:''}
     <div class="hello">Hola, ${esc(nombreV(v.nombre).split(' ')[0])}</div>
     <div class="sub">${unaLista?`${ruta.length} clientes en tu cartera`:`${diaN} ${fdate(fecha)} · ${ruta.length} clientes en tu ruta`} · quedan ${P.diasRestan} días hábiles</div>
     <div class="days" style="${unaLista?'display:none':''}">${DIAS.map(([c,n],i)=>`<button data-d="${c}" aria-pressed="${c===S.dia}" class="${i+1===dowHoy?'today':''}">${n.slice(0,3)}</button>`).join('')}</div>
@@ -511,6 +512,7 @@ function render(){
 
   bindTabs();
   document.getElementById('vsel').onchange = e=>{ S.vend=e.target.value; ls.set('v3vend',S.vend); render(); };
+  { const vb=document.getElementById('volverSup'); if(vb) vb.onclick=()=>{ S.desdeSup=false; S.modo='sup'; ls.set('v3modo','sup'); render(); }; }
   { const ob=document.getElementById('oroOk'); if(ob) ob.onclick=()=>{ const o=S.oro||{}, item={ped:o.ped||0, cli:o.cli||0, meta:metaBase||0, hora:new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})+(maniana?' del '+fdate(hoy):'')};
       const key='v3plan|'+v.cod+'|'+fecha; ls.set(key, compTxt(item)); S.compEstado='enviando'; reRender();
       compGuardar(v.cod, fecha, item).then(()=>{ S.compEstado='ok'; reRender(); }).catch(()=>{ S.compEstado='error'; compEncolar(v.cod, fecha, item); reRender(); }); };
@@ -2281,7 +2283,7 @@ function renderSup(){
   window.scrollTo({top:0});
   bindTabs();
   document.getElementById('ssel').onchange = e=>{ S.sup=e.target.value; ls.set('v3sup',S.sup); render(); };
-  document.querySelectorAll('.go').forEach(b=>b.onclick=()=>{ if(b.id==='ficheq'){ S.modo='ficeq'; return render(); } if(b.dataset.f){ S.ficha=b.dataset.f; S.modo='fic'; return render(); } S.vend=b.dataset.v; S.modo='vend'; ls.set('v3vend',S.vend); ls.set('v3modo','vend'); render(); });
+  document.querySelectorAll('.go').forEach(b=>b.onclick=()=>{ if(b.id==='ficheq'){ S.modo='ficeq'; return render(); } if(b.dataset.f){ S.ficha=b.dataset.f; S.modo='fic'; return render(); } S.desdeSup=true; S.vend=b.dataset.v; S.modo='vend'; ls.set('v3vend',S.vend); ls.set('v3modo','vend'); render(); });
 }
 function detalleMixEquipo(supNombre){
   const M=(DATA.porEquipoMF||{})[supNombre]; if(!M||!M.familias) return '';
