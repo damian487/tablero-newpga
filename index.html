@@ -2227,7 +2227,7 @@ function renderSup(){
           <table style="margin-top:4px"><thead><tr><th>Vendedor</th>${dias.map(d=>`<th class="n">${d.dc} ${fdate(d.f)}</th>`).join('')}</tr></thead><tbody>
           ${filas.map(x=>`<tr><td>${esc(nombreV(x.v.nombre).split(' ')[0])}</td>${x.s.map(d=>`<td class="n${d.f===hoyStr()?' me':''}"><b>${d.dup}</b>/${d.ruta}</td>`).join('')}</tr>`).join('')}
           <tr class="me"><td>Equipo</td>${tot.map(t=>`<td class="n"><b>${t.dup}</b>/${t.ruta}</td>`).join('')}</tr></tbody></table>
-          <div class="note">Mismo criterio que "Ruta de hoy" (día de visita y frecuencia). Los quincenales y mensuales cuentan solo la semana que les toca.</div>`; })()}</div>`; })()}
+          <div class="note">Mismo criterio que "Ruta de hoy" (día de visita y frecuencia). Los quincenales y mensuales cuentan solo la semana que les toca, por eso los números cambian cada semana: la tabla se rearma sola con la semana en curso.</div>`; })()}</div>`; })()}
     ${cierreSeccion(vends, (DATA.intradia&&DATA.intradia.fecha)||fHoy)}
     <div class="sec"><h2>Mi equipo</h2><span class="upd">primero los que más necesitan ayuda</span></div>
     <button class="go" id="ficheq" style="width:100%;margin:0 0 10px;background:#0b2a4a">👥 Ficha del equipo para la reunión grupal</button>
