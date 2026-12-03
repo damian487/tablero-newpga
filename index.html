@@ -385,6 +385,7 @@ function render(){
   if(window.__map){ try{ window.__map.stop(); window.__map.off(); window.__map.remove(); }catch(_){} window.__map=null; }
   if(S.modo==='sup') return renderSup();
   if(S.modo==='fic') return renderFichaV();
+  if(S.modo==='ficeq') return renderFichaEq();
   if(S.modo==='dia') return renderDia();
   if(S.modo==='ger') return renderGer();
   if(S.modo==='foc') return renderFocos();
@@ -1549,7 +1550,7 @@ function pfpDetalle(F){
   ${(()=>{ /* 3/12 Damian: los importes en pesos de los retornos van solo aca (PFP con clave) */
     const mes=DATA.planDia.mes, mesN=MESES[+mes.slice(5,7)-1], giv=((F.sellIn.facturasPorMes)||{})[mes]||0, real=(DATA.kpis&&DATA.kpis.ccc)||0;
     return `<div class="card">
-      <div class="row"><div class="lab">Plan Fin de Año de Cobertura · ${mesN.toLowerCase()}</div><span class="pill t-${real>=700?'green':'amber'}">${AR.format(real)} de 700 clientes</span></div>
+      <div class="row"><div class="lab">Plan Cobertura Diciembre</div><span class="pill t-${real>=700?'green':'amber'}">${AR.format(real)} de 700 clientes</span></div>
       <div class="big">${pesoC(giv*0.005)} <small>si se llega a 700</small></div>
       <div class="note">0,5% de lo comprado a P&G en ${mesN.toLowerCase()} (${pesoC(giv)} hasta hoy; sube con las compras del mes). Clientes con compra New PGA en el mes; filos, pilas y sachets cuentan desde ½ cartel.</div>
     </div>`; })()}
@@ -1579,9 +1580,9 @@ function plan700(){
   const dT=Math.max(1,K.diasHabilesMes||1), dP=Math.min(dT,K.diasTranscurridos||0), dR=Math.max(1,dT-dP+1), esp=dP/dT;
   const col=p>=1?'good':(p>=esp*0.9?'warn':'bad');
   const eqs=['Lucy','Juan'].map(k=>{ const sp=(DATA.porSupervisor||[]).find(s=>s.supervisor===SUP[k].nombre)||{}; return `<b>${k}</b> ${AR.format(sp.ccc||0)}`; }).join(' · ');
-  if(!vivo) return `<div class="sec"><h2>Plan Fin de Año · Cobertura</h2><span class="upd">arranca el 1/12</span></div>
+  if(!vivo) return `<div class="sec"><h2>Plan Cobertura Diciembre</h2><span class="upd">arranca el 1/12</span></div>
   <div class="card alert"><span class="ic">🎯</span><span class="tx">En diciembre hay que llegar a <b>${AR.format(M)} clientes con compra New PGA</b> (cualquier marca) para cobrar el <b>0,5% de la facturación de diciembre</b>. Referencia de este mes: <b>${AR.format(real)}</b> (${eqs}). Ojo: los ~40 de la zona Bernal ya no suman desde diciembre.</span></div>`;
-  return `<div class="sec"><h2>Plan Fin de Año · Cobertura</h2><span class="upd">diciembre · quedan ${dR} días</span></div>
+  return `<div class="sec"><h2>Plan Cobertura Diciembre</h2><span class="upd">diciembre · quedan ${dR} días</span></div>
   <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
     <div class="card" style="padding:10px 12px"><div class="lab">Clientes con compra</div><div class="mid c-${col}">${AR.format(real)}<small style="font-size:13px;color:var(--muted);font-weight:600"> de ${AR.format(M)}</small></div><div class="note" style="margin:0">${Math.round(p*100)}% · esperado a hoy ${Math.round(esp*100)}%</div></div>
     <div class="card" style="padding:10px 12px"><div class="lab">Faltan</div><div class="mid c-${falta?col:'good'}">${falta?AR.format(falta):'✓'}</div><div class="note" style="margin:0">${falta?`${Math.ceil(falta/dR)} clientes nuevos por día`:'meta cumplida'}</div></div>
@@ -1965,6 +1966,96 @@ function renderFichaV(){
   document.getElementById('fback').onclick = ()=>{ S.modo='sup'; render(); };
 }
 
+/* 3/12 (Damian): FICHA DEL EQUIPO para la reunion grupal (diaria o de cierre de mes): como viene el equipo, ranking de vendedores,
+   a quien reconocer, que trabajar en equipo, focos del mes y cierre del mes anterior. Sin importes de retornos (eso va solo en PFP). */
+function resumenVend(v, P, esperado){
+  const cod = v.cod, dias = diasMesVend(cod, P.mes), sinV = dias.filter(d=>d.v<20000);
+  let racha=0; for(let i=dias.length-1;i>=0&&dias[i].v<20000;i--) racha++;
+  const proy = v.tend!=null ? v.tend : (esperado>0? v.mtd/esperado : 0), r = v.objetivo? proy/v.objetivo : 0;
+  const planes = (DATA.cobertura&&DATA.cobertura.planes)||[];
+  const cov = planes.map(pl=>{ const x=pl.porVendedor.find(y=>y.cod===cod); return x&&x.objetivo?{n:pl.id==='pilas'?'Pilas':'Sachets',v:x.meses[P.mes]||0,o:x.objetivo}:null; }).filter(Boolean);
+  const fil = ((DATA.combos||{}).lista||[]).filter(x=>/^filos_/.test(x.id));
+  const combos = fil.reduce((s,x)=>s+(((x.porVendedor||[]).find(y=>String(y.cod)===cod)||{}).acumCli||0),0);
+  return {v, nom:nombreV(v.nombre), r, proy, dias:dias.length, sin:sinV.length, racha, cov, covOk:cov.every(c=>c.v>=c.o), combos, meta:CONQ_META[cod]||0, cli:v.cliMes||0};
+}
+function renderFichaEq(){
+  const P = DATA.planDia, app = document.getElementById('app');
+  const sup = SUP[S.sup], G = P.grupos[sup.grupo] || {objetivo:0,mtd:0,tend:0};
+  const mesN = MESES[+P.mes.slice(5,7)-1];
+  const esperado = P.diasMes ? Math.max(0,P.diasMes-P.diasRestan)/P.diasMes : 0;
+  const vends = P.vendedores.filter(v=>eqDe(v.grupo)===S.sup);
+  const R = vends.map(v=>resumenVend(v,P,esperado)).sort((a,b)=>b.r-a.r);
+  const rG = G.objetivo ? (G.tend||0)/G.objetivo : 0, pG = G.objetivo ? G.mtd/G.objetivo : 0;
+  const n = s=>esc(s.split(' ')[0]);
+  /* reconocer / trabajar */
+  const rec = [], trab = [];
+  const enObj = R.filter(x=>x.r>=1); if(enObj.length) rec.push(`Proyectan llegar o pasar su objetivo: <b>${enObj.map(x=>n(x.nom)+' '+Math.round(x.r*100)+'%').join(', ')}</b>.`);
+  const todos = R.filter(x=>x.dias && !x.sin); if(todos.length) rec.push(`Vendieron todos los días: <b>${todos.map(x=>n(x.nom)).join(', ')}</b>.`);
+  const covOk = R.filter(x=>x.cov.length && x.covOk); if(covOk.length) rec.push(`Ya cumplieron Sachets y Pilas: <b>${covOk.map(x=>n(x.nom)).join(', ')}</b>.`);
+  const topC = R.filter(x=>x.combos>0).sort((a,b)=>b.combos-a.combos).slice(0,3); if(topC.length) rec.push(`Más tiendas con combo de filos: <b>${topC.map(x=>n(x.nom)+' '+x.combos).join(', ')}</b>.`);
+  const bajos = R.filter(x=>x.r<0.8); if(bajos.length) trab.push(`Proyectan debajo del 80%: <b>${bajos.map(x=>n(x.nom)+' '+Math.round(x.r*100)+'%').join(', ')}</b>. ¿Qué clientes y productos les faltan?`);
+  const sinV = R.filter(x=>x.racha>=2); if(sinV.length) trab.push(`Vienen con días seguidos sin venta: <b>${sinV.map(x=>n(x.nom)+' '+x.racha).join(', ')}</b>.`);
+  const sinCov = R.filter(x=>x.cov.some(c=>c.v===0)); if(sinCov.length) trab.push(`Sin clientes de Sachets o Pilas todavía: <b>${sinCov.map(x=>n(x.nom)).join(', ')}</b> (sin cobertura el premio se paga a la mitad).`);
+  const sinComb = R.filter(x=>x.meta && !x.combos); if(sinComb.length) trab.push(`Sin combos de filos este mes: <b>${sinComb.map(x=>n(x.nom)).join(', ')}</b>. Diciembre es el mes para hacer la base de Conquistá Filos.`);
+  /* focos del equipo */
+  const cliEq = R.reduce((s,x)=>s+x.cli,0), combEq = R.reduce((s,x)=>s+x.combos,0), metaEq = R.reduce((s,x)=>s+x.meta,0);
+  const real700 = (DATA.kpis&&DATA.kpis.ccc)||0;
+  /* cierre del mes anterior */
+  const mesAnt = (()=>{ const y=+P.mes.slice(0,4), m=+P.mes.slice(5,7); return m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,'0')}`; })();
+  const C = CIERRES[mesAnt], mesAntN = MESES[+mesAnt.slice(5,7)-1];
+  let cierre = '';
+  if(C){
+    const filasC = vends.map(v=>({v, c:C.v[v.cod]})).filter(x=>x.c).sort((a,b)=>b.c.pct-a.c.pct);
+    const supC = C.sup[S.sup];
+    const llegaron = filasC.filter(x=>x.c.pct>=90), noLleg = filasC.filter(x=>x.c.pct<90);
+    cierre = `<div class="card">
+      <div class="row"><div class="lab">🏁 Cierre de ${mesAntN.toLowerCase()}</div>${supC?`<span class="pill t-${supC.pct>=100?'green':supC.pct>=90?'amber':'red'}">Equipo ${Math.round(supC.pct)}%</span>`:''}</div>
+      ${supC?`<div class="big">${pesoC(supC.venta)} <small>de ${pesoC(supC.obj)}</small></div>`:''}
+      <table style="margin-top:8px"><thead><tr><th>Vendedor</th><th class="n">%</th><th class="n">Cobertura</th><th class="n">Premio</th></tr></thead><tbody>
+      ${filasC.map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n"><b class="c-${x.c.pct>=100?'good':x.c.pct>=90?'warn':'bad'}">${Math.round(x.c.pct)}%</b></td><td class="n">${x.c.cob?'✅':'❌'}</td><td class="n">${x.c.prem?'✅ cobró':'—'}</td></tr>`).join('')}
+      </tbody></table>
+      ${llegaron.length?`<div style="margin-top:10px"><b class="c-good">👏 Reconocer delante del equipo</b><div class="note" style="margin:3px 0 0">${llegaron.map(x=>esc(nombreV(x.v.nombre).split(' ')[0])+' ('+Math.round(x.c.pct)+'%)').join(', ')}</div></div>`:''}
+      ${noLleg.length?`<div style="margin-top:8px"><b class="c-bad">💬 Conversar en privado (ficha individual)</b><div class="note" style="margin:3px 0 0">${noLleg.map(x=>esc(nombreV(x.v.nombre).split(' ')[0])+' ('+Math.round(x.c.pct)+'%)').join(', ')}</div></div>`:''}
+    </div>`;
+  }
+  app.innerHTML = `
+  <header class="top">
+    <div class="brand">${LOGO()}<button class="vsel" id="fback">← Volver al equipo</button></div>
+    <div class="hello">Equipo ${esc(S.sup)}</div>
+    <div class="sub">Ficha para la reunión de equipo · ${mesN} · quedan ${P.diasRestan} días hábiles</div>
+  </header>
+  <main class="sheet">
+    <div class="card">
+      <div class="row"><div class="lab">Objetivo del equipo · ${mesN}</div><div class="faltan">falta <b>${pesoC(Math.max(0,G.objetivo-G.mtd))}</b></div></div>
+      <div class="big">${pesoC(G.mtd)} <small>de ${pesoC(G.objetivo)}</small></div>
+      ${barH(pG,sem(rG),esperado,'hoy: '+Math.round(esperado*100)+'%')}
+      <div class="note" style="margin-top:16px">Si sigue así cierra en <b>${pesoC(G.tend)}</b> (${Math.round(rG*100)}%). Necesita <b>${pesoC(Math.max(0,G.objetivo-G.mtd)/Math.max(1,P.diasRestan))}</b> por día entre todos.</div>
+    </div>
+    <div class="sec"><h2>🏆 Cómo viene cada uno</h2><span class="upd">ordenado por proyección</span></div>
+    <div class="card" style="padding:8px 10px"><table><thead><tr><th>Vendedor</th><th class="n">Proy.</th><th class="n">Días s/venta</th><th class="n">Clientes</th><th class="n">Sach./Pilas</th><th class="n">Combos filos</th></tr></thead><tbody>
+      ${R.map(x=>`<tr><td><b>${esc(x.nom)}</b></td><td class="n"><b class="c-${sem(x.r)}">${Math.round(x.r*100)}%</b></td><td class="n ${x.sin?'c-bad':''}">${x.sin}${x.racha>1?' ('+x.racha+' seg.)':''}</td><td class="n">${x.cli}${x.v.objCli?'/'+x.v.objCli:''}</td>
+        <td class="n">${x.cov.map(c=>`<span class="${c.v>=c.o?'c-good':c.v===0?'c-bad':''}">${c.v}/${c.o}</span>`).join(' · ')||'—'}</td><td class="n ${x.meta&&!x.combos?'c-bad':''}">${x.combos}${x.meta?'/'+x.meta:''}</td></tr>`).join('')}
+    </tbody></table><div class="note">Proy. = cierre proyectado vs su objetivo. Combos filos = tiendas con combo en el mes / meta de Conquistá Filos (dic+ene).</div></div>
+    <div class="sec"><h2>💬 Para la reunión</h2></div>
+    <div class="card">
+      ${rec.length?`<div><b class="c-good">👏 Para reconocer</b>${rec.map(t=>`<div class="note" style="margin:3px 0 0">· ${t}</div>`).join('')}</div>`:''}
+      ${trab.length?`<div style="margin-top:${rec.length?10:0}px"><b class="c-bad">🛠️ Para trabajar en equipo</b>${trab.map(t=>`<div class="note" style="margin:3px 0 0">· ${t}</div>`).join('')}</div>`:''}
+      <div class="note" style="margin-top:10px;background:var(--bg);border-radius:9px;padding:7px 9px">Los casos individuales se hablan aparte, con la ficha de cada vendedor. En la reunión de equipo: reconocer en público y acordar el compromiso del grupo para la semana.</div>
+    </div>
+    <div class="sec"><h2>🎯 Focos del mes</h2></div>
+    <div class="grid2">
+      <div class="card"><div class="lab">Plan Cobertura Diciembre</div><div class="mid">${AR.format(real700)} <small style="font-size:13px;color:var(--muted);font-weight:600">de 700</small></div><div class="note">clientes de la empresa · tu equipo lleva <b>${AR.format(cliEq)}</b></div></div>
+      <div class="card"><div class="lab">Conquistá Filos</div><div class="mid ${combEq>=metaEq/2?'c-good':'c-warn'}">${combEq} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${metaEq}</small></div><div class="note">tiendas con combo del equipo (meta dic+ene)</div></div>
+    </div>
+    ${cierre?`<div class="sec"><h2>🏁 Cierre del mes anterior</h2><span class="upd">para la reunión de cierre</span></div>${cierre}`:''}
+    <div class="note" style="margin:10px 2px 18px">Datos al ${fdate(DATA.meta&&DATA.meta.ultimaFecha||'')}.</div>
+  </main>
+  <nav class="bottom"><div class="in">${navTabs()}</div></nav>`;
+  window.scrollTo({top:0});
+  bindTabs();
+  document.getElementById('fback').onclick = ()=>{ S.modo='sup'; render(); };
+}
+
 function enJuego(vends){
   const conPFP = !!(DATA.pfp&&DATA.pfp.sellIn); /* DATA.pfp solo llega con la clave PFP */
   const F = conPFP ? DATA.pfp : {sellIn:{total:0}, canales:[], sellOut:[], surtidoCandidatas:[]};
@@ -1998,7 +2089,7 @@ function enJuego(vends){
     ${fila(soOk.length>0,'Sell Out por categoría',`${soOk.length?'En 90%+: '+soOk.map(s=>nomCat(s.categoria)+' '+Math.round(s.pctAlcance)+'%').join(', ')+'. ':''}${soCerca.length?'Más cerca: '+soCerca.map(s=>nomCat(s.categoria)+' '+Math.round(s.pctAlcance)+'%').join(', ')+'.':'Ninguna categoría cerca del 90%.'} Cada categoría que llega paga sola (90% = 70%).`,'2%')}
 ` : `<div style="margin-top:8px;font-weight:700">1 · Cierre del PFP Oct-Dic</div>
     <div class="note">El detalle de lo que está en juego en el PFP (Almacenes, Autoservicios, Surtido y Sell Out) se ve entrando con la clave PFP (Gerencia → 💰 PFP y MSU).</div>`}
-    <div style="margin-top:10px;font-weight:700">2 · Plan Fin de Año de Cobertura <span class="note" style="font-weight:400">(1/12 al 31/01)</span></div>
+    <div style="margin-top:10px;font-weight:700">2 · Plan Cobertura Diciembre <span class="note" style="font-weight:400">(1/12 al 31/01)</span></div>
     <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
       <div><b>${cobReal>=cobMeta?'✅':'🎯'} ${AR.format(cobReal)} de ${cobMeta} clientes</b> con compra New PGA en ${mesN.toLowerCase()} · faltan <b>${AR.format(Math.max(0,cobMeta-cobReal))}</b>
         <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEq)}</b>. Filos, pilas y sachets cuentan solo con ½ cartel o más.</div></div>
@@ -2121,6 +2212,7 @@ function renderSup(){
         <div class="note" style="margin-top:4px">No cuentan en la cobertura P&G del 3.0. En el mapa y en la ruta aparecen en violeta.</div></div>`; })()}
     ${cierreSeccion(vends, (DATA.intradia&&DATA.intradia.fecha)||fHoy)}
     <div class="sec"><h2>Mi equipo</h2><span class="upd">primero los que más necesitan ayuda</span></div>
+    <button class="go" id="ficheq" style="width:100%;margin:0 0 10px;background:#0b2a4a">👥 Ficha del equipo para la reunión grupal</button>
     <div class="card note" style="margin:0 0 10px">🤝 Compromisos para el ${fComp===hoyStr()?'día de hoy':DIAS.find(d=>d[0]===codDia(fComp))[1].toLowerCase()+' '+fdate(fComp)}: ${compOk?`<b>${nComp} de ${vends.length}</b> vendedores con compromiso registrado.${nComp<vends.length?' Sin registro: '+vends.filter(v=>!compDe(v.cod,fComp)).map(v=>esc(nombreV(v.nombre).split(' ')[0])).join(', ')+'.':''}`:'buscando…'}${compFallaNota(fComp)}</div>
     ${filas.map(f=>{ const v=f.v, h=f.hoy, s=sem(f.r);
       const efm = f.ef&&f.ef.efectividad!=null ? Math.round(f.ef.efectividad)+'%' : '—';
@@ -2169,7 +2261,7 @@ function renderSup(){
   window.scrollTo({top:0});
   bindTabs();
   document.getElementById('ssel').onchange = e=>{ S.sup=e.target.value; ls.set('v3sup',S.sup); render(); };
-  document.querySelectorAll('.go').forEach(b=>b.onclick=()=>{ if(b.dataset.f){ S.ficha=b.dataset.f; S.modo='fic'; return render(); } S.vend=b.dataset.v; S.modo='vend'; ls.set('v3vend',S.vend); ls.set('v3modo','vend'); render(); });
+  document.querySelectorAll('.go').forEach(b=>b.onclick=()=>{ if(b.id==='ficheq'){ S.modo='ficeq'; return render(); } if(b.dataset.f){ S.ficha=b.dataset.f; S.modo='fic'; return render(); } S.vend=b.dataset.v; S.modo='vend'; ls.set('v3vend',S.vend); ls.set('v3modo','vend'); render(); });
 }
 function detalleMixEquipo(supNombre){
   const M=(DATA.porEquipoMF||{})[supNombre]; if(!M||!M.familias) return '';
