@@ -917,6 +917,17 @@ function minutoDeOro(v, conTags, fecha){
 }
 /* Damian 18/11: separar la RUTA DEL DIA (dia de visita + frecuencia) de lo que el GPS registra fuera de esa ruta.
    La efectividad se mide sobre la ruta del dia. Lo usan el Mapa (Recorrido de hoy) y la vista Supervisor. */
+/* 3/12 (Damian): clientes de la ruta que atiende el KAF en P&G, dia por dia de la semana en curso (lunes a viernes).
+   Mismo criterio que "Ruta de hoy": dia de visita + frecuencia (esVisita) para cada fecha. */
+function kafSemana(cod){
+  const h=new Date(hoyStr()+'T12:00:00'), dw=h.getDay()||7, lun=new Date(h); lun.setDate(h.getDate()-(dw-1));
+  const out=[];
+  for(let i=0;i<5;i++){ const d=new Date(lun); d.setDate(lun.getDate()+i); const f=d.toISOString().slice(0,10), dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][d.getDay()];
+    const ruta=new Set(), dup=new Set(), au=new Set();
+    DATA.planDia.clientes.forEach(c=>{ if(c.v!==String(cod)||!(c.d||'').split(' ').includes(dc)||!esVisita(c.fr,c.pv,f)) return; ruta.add(c.c); if(esDupKaf(c)){ dup.add(c.c); if(/autoservicio/i.test(c.canal||'')) au.add(c.c); } });
+    out.push({f, dc, ruta:ruta.size, dup:dup.size, au:au.size}); }
+  return out;
+}
 function rutaSplit(cod, gg, f){
   f=f||hoyStr(); const dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()];
   const rutaC=DATA.planDia.clientes.filter(c=>c.v===String(cod)&&(c.d||'').split(' ').includes(dc)&&esVisita(c.fr,c.pv,f));
@@ -2206,10 +2217,17 @@ function renderSup(){
       const top=Object.entries(porV).sort((a,b)=>b[1]-a[1]).map(([cod,n])=>`${esc(nombreV((P.vendedores.find(v=>v.cod===cod)||{}).nombre||cod).split(' ')[0])} ${n}`).join(' · ');
       return `<div class="card" style="border:2px solid #7b4fc9">
         <div class="lab" style="color:#6a3fb5">🔁 Clientes compartidos con el KAF</div>
-        <div class="mid">${AR.format(dup.size)} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${AR.format(uni.size)} clientes de la ruta (${Math.round(dup.size/uni.size*100)}%)</small></div>
+        <div class="mid">${AR.format(dup.size)} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${AR.format(uni.size)} clientes de la cartera, todos los días (${Math.round(dup.size/uni.size*100)}%)</small></div>
         <div class="note">${au} son autoservicios. En P&G los atiende el KAF, así que el equipo los visita <b>solo por Pepsico</b>: son unas <b>${AR.format(Math.round(vis))} visitas al mes</b> que no pueden sumar venta P&G.</div>
         <div class="note" style="margin-top:6px">Por vendedor: ${top}</div>
-        <div class="note" style="margin-top:4px">No cuentan en la cobertura P&G del 3.0. En el mapa y en la ruta aparecen en violeta.</div></div>`; })()}
+        <div class="note" style="margin-top:4px">No cuentan en la cobertura P&G del 3.0. En el mapa y en la ruta aparecen en violeta.</div>
+        ${(()=>{ const vs=P.vendedores.filter(v=>v.grupo==='Juan'), filas=vs.map(v=>({v, s:kafSemana(v.cod)})).filter(x=>x.s.some(d=>d.dup)); if(!filas.length) return '';
+          const dias=filas[0].s.map(d=>d), tot=dias.map((d,i)=>({dup:filas.reduce((a,x)=>a+x.s[i].dup,0), ruta:filas.reduce((a,x)=>a+x.s[i].ruta,0)}));
+          return `<div style="margin-top:10px;font-weight:700;color:#6a3fb5">Esta semana, día por día (clientes del KAF / ruta del día)</div>
+          <table style="margin-top:4px"><thead><tr><th>Vendedor</th>${dias.map(d=>`<th class="n">${d.dc} ${fdate(d.f)}</th>`).join('')}</tr></thead><tbody>
+          ${filas.map(x=>`<tr><td>${esc(nombreV(x.v.nombre).split(' ')[0])}</td>${x.s.map(d=>`<td class="n${d.f===hoyStr()?' me':''}"><b>${d.dup}</b>/${d.ruta}</td>`).join('')}</tr>`).join('')}
+          <tr class="me"><td>Equipo</td>${tot.map(t=>`<td class="n"><b>${t.dup}</b>/${t.ruta}</td>`).join('')}</tr></tbody></table>
+          <div class="note">Mismo criterio que "Ruta de hoy" (día de visita y frecuencia). Los quincenales y mensuales cuentan solo la semana que les toca.</div>`; })()}</div>`; })()}
     ${cierreSeccion(vends, (DATA.intradia&&DATA.intradia.fecha)||fHoy)}
     <div class="sec"><h2>Mi equipo</h2><span class="upd">primero los que más necesitan ayuda</span></div>
     <button class="go" id="ficheq" style="width:100%;margin:0 0 10px;background:#0b2a4a">👥 Ficha del equipo para la reunión grupal</button>
@@ -2222,11 +2240,11 @@ function renderSup(){
         <div class="ln"><b>${pesoC(v.mtd)}</b>${v.objetivo?` de ${pesoC(v.objetivo)}`:''} · hoy <b>${h?pesoC(h.venta):'—'}</b>${h?` (${h.efectivos}/${h.planificados} compraron)`:''}</div>
         ${v.objetivo?barH(f.pct,s,esperado,''):''}
         ${compOk?(()=>{ const c=compDe(v.cod,fComp); return `<div class="note" style="margin-top:10px;border-radius:9px;padding:7px 9px;background:${c?'#eaf6ec':'#fdf0e6'}">${c?`🤝 Se comprometió (${esc(c.hora)}): <b>${c.ped} pedidos</b> y <b>${c.cli} clientes nuevos</b>${c.meta?' para traer '+pesoC(c.meta):''}`:'🤝 Sin compromiso registrado en el servidor'}</div>`; })():''}
-        ${(()=>{ /* 3/12 (Damian): solo la RUTA DE HOY (mismo criterio que "Ruta de hoy": dia de visita + frecuencia): cuantos de esos clientes los atiende el KAF en P&G */
-          const f=hoyStr(), dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()];
-          const hoyR=new Map(), cs=new Map(); DATA.planDia.clientes.forEach(c=>{ if(c.v!==v.cod||!(c.d||'').split(' ').includes(dc)||!esVisita(c.fr,c.pv,f)) return; hoyR.set(c.c,c); if(esDupKaf(c)) cs.set(c.c,c); });
-          const au=[...cs.values()].filter(c=>/autoservicio/i.test(c.canal||'')).length;
-          return cs.size?`<div class="note" style="margin-top:10px;background:#f1ebfb;color:#5b3596;border-radius:9px;padding:7px 9px">🔁 Ruta de hoy: <b>${cs.size}</b> de los <b>${hoyR.size}</b> clientes${au?` (${au} autoservicios)`:''} los atiende el KAF en P&G: los visita solo por Pepsico</div>`:''; })()}
+        ${(()=>{ /* 3/12 (Damian): RUTA DE HOY (mismo criterio que "Ruta de hoy": dia de visita + frecuencia) y la semana dia por dia */
+          const sem=kafSemana(v.cod), hoy=sem.find(x=>x.f===hoyStr());
+          if(!sem.some(x=>x.dup)) return '';
+          return `<div class="note" style="margin-top:10px;background:#f1ebfb;color:#5b3596;border-radius:9px;padding:7px 9px">🔁 ${hoy?`Ruta de hoy: <b>${hoy.dup}</b> de los <b>${hoy.ruta}</b> clientes${hoy.au?` (${hoy.au} autoservicios)`:''} los atiende el KAF en P&G: los visita solo por Pepsico.`:'Clientes que atiende el KAF en P&G (los visita solo por Pepsico):'}
+            <div style="margin-top:4px">Esta semana: ${sem.map(x=>`<span style="white-space:nowrap">${x.dc} <b>${x.dup}</b>/${x.ruta}</span>`).join(' · ')}</div></div>`; })()}
         ${gv?(()=>{ const gg=gpsVend(v.cod,hoyStr()), x=gg?rutaSplit(v.cod,gg):null;
           if(!x||!x.ruta) return `<div class="note" style="margin-top:12px;background:var(--bg);border-radius:9px;padding:7px 9px">🛰️ Hoy: pasó <b>${gv.paso}</b> (de ${gv.cartera} de su ruta) · entró <b>${gv.entro}</b> · <b>${gv.conPedido} con pedido</b>${gv.ventaCalle?' · '+pesoC(gv.ventaCalle):''} · salió ${horaDe(gv.arranque)}${gv.sinVisita?` · <span class="c-bad">${gv.sinVisita} de la ruta sin visitar</span>`:''}</div>`;
           const s2=x.efect>=0.5?'good':(x.efect>=0.25?'warn':'bad');
