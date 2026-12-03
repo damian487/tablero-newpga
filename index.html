@@ -384,6 +384,7 @@ function render(){
   /* si había un mapa abierto, se desarma antes de redibujar (evita errores de la capa de calor sobre un mapa que ya no está) */
   if(window.__map){ try{ window.__map.stop(); window.__map.off(); window.__map.remove(); }catch(_){} window.__map=null; }
   if(S.modo==='sup') return renderSup();
+  if(S.modo==='fic') return renderFichaV();
   if(S.modo==='dia') return renderDia();
   if(S.modo==='ger') return renderGer();
   if(S.modo==='foc') return renderFocos();
@@ -1847,6 +1848,173 @@ function cierreSeccion(vends, fC){
     </div>
     ${rows.map(vRow).join('')}`;
 }
+/* 3/12 (Damian): "Que esta en juego este mes" en la vista Supervisor: cierre del PFP del trimestre (retornos de P&G sobre lo
+   comprado) + Plan Fin de Año de Cobertura (700 PDV con compra New PGA en dic = 0,5% del GIV de dic). Montos aproximados con lo
+   comprado hasta hoy; el cobro depende ademas del estado de cuenta con P&G. */
+/* 3/12 (Damian): FICHA DEL VENDEDOR para el supervisor: reunion diaria mano a mano, reunion de equipo y reunion de cierre de mes.
+   Performance del dia, acumulado del mes dia por dia, focos, cierre del mes anterior y una guia "Para la charla"
+   (que felicitar y que conversar: dias sin venta, cobertura, foco). El cierre del mes anterior sale de la liquidacion de premios
+   (CIERRES, se carga a mano al liquidar cada mes) + reporte diario. */
+const CIERRES = { '2026-11': {"mes":"2026-11","v":{"25":{"obj":21000000.0,"venta":15073681,"pct":71.8,"sach":3,"ms":6,"pil":1,"mp":10,"cob":false,"ncli":64,"ocli":null,"base":0,"prem":0.0},"27":{"obj":21000000.0,"venta":15739146,"pct":74.9,"sach":4,"ms":6,"pil":1,"mp":10,"cob":false,"ncli":48,"ocli":null,"base":0,"prem":0.0},"26":{"obj":21000000.0,"venta":19205510,"pct":91.5,"sach":12,"ms":6,"pil":3,"mp":10,"cob":false,"ncli":72,"ocli":null,"base":32000,"prem":16000.0},"24":{"obj":13000000.0,"venta":13107088,"pct":100.8,"sach":3,"ms":6,"pil":1,"mp":10,"cob":false,"ncli":60,"ocli":null,"base":64000,"prem":32000.0},"28":{"obj":5000000.0,"venta":4521403,"pct":90.4,"sach":4,"ms":6,"pil":7,"mp":10,"cob":false,"ncli":36,"ocli":null,"base":32000,"prem":16000.0},"1":{"obj":8500000.0,"venta":9384968,"pct":110.4,"sach":4,"ms":2,"pil":8,"mp":5,"cob":true,"ncli":64,"ocli":null,"base":100000,"prem":100000},"5":{"obj":4000000.0,"venta":4521155,"pct":113.0,"sach":4,"ms":2,"pil":8,"mp":5,"cob":true,"ncli":51,"ocli":null,"base":100000,"prem":100000},"2":{"obj":3500000.0,"venta":2968812,"pct":84.8,"sach":8,"ms":2,"pil":4,"mp":5,"cob":false,"ncli":59,"ocli":null,"base":0,"prem":0.0},"4":{"obj":3500000.0,"venta":4169728,"pct":119.1,"sach":7,"ms":2,"pil":5,"mp":5,"cob":true,"ncli":56,"ocli":null,"base":100000,"prem":100000},"6":{"obj":3500000.0,"venta":3936728,"pct":112.5,"sach":1,"ms":2,"pil":1,"mp":5,"cob":false,"ncli":63,"ocli":null,"base":100000,"prem":50000.0},"10":{"obj":2500000.0,"venta":2543736,"pct":101.7,"sach":5,"ms":2,"pil":10,"mp":5,"cob":true,"ncli":64,"ocli":45,"base":64000,"prem":64000},"7":{"obj":2300000.0,"venta":2082112,"pct":90.5,"sach":2,"ms":2,"pil":5,"mp":5,"cob":true,"ncli":48,"ocli":45,"base":32000,"prem":32000},"3":{"obj":1800000.0,"venta":1104047,"pct":61.3,"sach":0,"ms":2,"pil":2,"mp":5,"cob":false,"ncli":36,"ocli":40,"base":0,"prem":0.0},"9":{"obj":1800000.0,"venta":1127175,"pct":62.6,"sach":2,"ms":2,"pil":2,"mp":5,"cob":false,"ncli":30,"ocli":40,"base":0,"prem":0.0},"8":{"obj":1800000.0,"venta":670437,"pct":37.2,"sach":2,"ms":2,"pil":0,"mp":5,"cob":false,"ncli":23,"ocli":35,"base":0,"prem":0.0}},"sup":{"Lucy":{"obj":81000000.0,"venta":67646829,"pct":83.5,"prem":0},"Juan":{"obj":33200000.0,"venta":32508897,"pct":97.9,"prem":60000}}} };
+const CONQ_META = {'24':19,'25':22,'26':22,'27':15,'1':20,'2':19,'3':11,'4':21,'5':23,'6':21,'7':17,'8':8,'9':10,'10':25};
+function diasMesVend(cod, mes){
+  const RD = DATA.reporteDiario||{};
+  return Object.keys(RD).filter(f=>f.startsWith(mes) && ((RD[f].kpis||{}).ccc||0)>0).sort().map(f=>{
+    const x=(RD[f].porVendedor||[]).find(r=>String(r.cod)===String(cod))||{};
+    return {f, v:x.ventaBruta||0, ef:x.efectivos||0, pl:x.planificados||0};
+  });
+}
+function renderFichaV(){
+  const P = DATA.planDia, cod = S.ficha, v = P.vendedores.find(x=>x.cod===cod);
+  const app = document.getElementById('app');
+  if(!v){ S.modo='sup'; return renderSup(); }
+  const mesN = MESES[+P.mes.slice(5,7)-1];
+  const esperado = P.diasMes ? Math.max(0,P.diasMes-P.diasRestan)/P.diasMes : 0;
+  const proy = v.tend!=null ? v.tend : (esperado>0? v.mtd/esperado : 0), r = v.objetivo? proy/v.objetivo : 0, pct = v.objetivo? v.mtd/v.objetivo : 0;
+  const dias = diasMesVend(cod, P.mes), sinV = dias.filter(d=>d.v<20000), conV = dias.length-sinV.length;
+  let racha=0; for(let i=dias.length-1;i>=0&&dias[i].v<20000;i--) racha++;
+  const prom = dias.length? dias.reduce((s,d)=>s+d.v,0)/dias.length : 0;
+  const necDia = v.objetivo? Math.max(0,v.objetivo-v.mtd)/Math.max(1,P.diasRestan) : 0;
+  const planes = (DATA.cobertura&&DATA.cobertura.planes)||[];
+  const cov = planes.map(pl=>{ const x=pl.porVendedor.find(y=>y.cod===cod); return x&&x.objetivo?{n:pl.id==='pilas'?'Pilas Philco':'Sachets H&S',v:x.meses[P.mes]||0,o:x.objetivo}:null; }).filter(Boolean);
+  const ef = ((DATA.efectividad||{}).porVendedor||[]).find(e=>String(e.cod)===cod);
+  const cd = cobDoble(x=>x.cod===cod);
+  const fil = ((DATA.combos||{}).lista||[]).filter(x=>/^filos_/.test(x.id));
+  const combosF = fil.reduce((s,x)=>s+(((x.porVendedor||[]).find(y=>String(y.cod)===cod)||{}).acumCli||0),0);
+  const metaConq = CONQ_META[cod]||0;
+  const cliMes = v.cliMes||0;
+  /* ---- para la charla ---- */
+  const bien=[], hablar=[];
+  if(v.objetivo){ if(r>=1) bien.push(`Proyecta cerrar al <b>${Math.round(r*100)}%</b> de su objetivo.`); else if(r<0.9) hablar.push(`Proyecta cerrar al <b>${Math.round(r*100)}%</b>. Necesita <b>${pesoC(necDia)}/día</b> (su promedio es ${pesoC(prom)}). ¿Qué clientes y qué productos le faltan para llegar?`); }
+  if(dias.length){ if(!sinV.length) bien.push(`Vendió <b>todos los días</b> del mes (${dias.length} de ${dias.length}).`); else hablar.push(`<b>${sinV.length} ${sinV.length===1?'día':'días'} sin venta</b> de ${dias.length} (${sinV.map(d=>fdate(d.f)).join(', ')})${racha>1?` · <b>${racha} seguidos</b> hasta hoy`:''}. ¿Qué pasó esos días?`); }
+  cov.forEach(c=>{ if(c.v>=c.o) bien.push(`Cumplió la cobertura de <b>${c.n}</b> (${c.v} de ${c.o} clientes).`); else hablar.push(`<b>${c.n}</b>: ${c.v} de ${c.o} clientes. Sin esta cobertura el premio se paga a la mitad.`); });
+  if(v.objCli){ const ritmoCli = v.objCli*esperado; if(cliMes>=ritmoCli) bien.push(`Clientes con compra: <b>${cliMes}</b>, en ritmo para su objetivo de ${v.objCli}.`); else hablar.push(`Clientes con compra: <b>${cliMes}</b> de ${v.objCli} (a hoy debería tener ~${Math.round(ritmoCli)}).`); }
+  if(metaConq){ if(combosF>=metaConq/2) bien.push(`Conquistá Filos: <b>${combosF} tiendas con combo</b> (meta de los 2 meses: ${metaConq}).`); else hablar.push(`Conquistá Filos: <b>${combosF}</b> tiendas con combo de ${metaConq} para dic+ene. Diciembre es el mes para hacer la base.`); }
+  if(ef && ef.efectividad!=null && ef.efectividad<25) hablar.push(`Efectividad del mes <b>${Math.round(ef.efectividad)}%</b>: de cada 4 clientes de la ruta compra menos de 1.`);
+  /* ---- cierre del mes anterior ---- */
+  const mesAnt = (()=>{ const y=+P.mes.slice(0,4), m=+P.mes.slice(5,7); return m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,'0')}`; })();
+  const C = CIERRES[mesAnt], cv = C && C.v[cod];
+  const dAnt = diasMesVend(cod, mesAnt), sinAnt = dAnt.filter(d=>d.v<20000).length;
+  const mesAntN = MESES[+mesAnt.slice(5,7)-1];
+  let cierre = '';
+  if(cv){
+    const okV = cv.pct>=90, b2=[], h2=[];
+    if(cv.pct>=100) b2.push(`Llegó al <b>${Math.round(cv.pct)}%</b> de su objetivo (${pesoC(cv.venta)} de ${pesoC(cv.obj)}).`); else if(okV) b2.push(`Quedó en <b>${Math.round(cv.pct)}%</b>: entró en el premio (escala 90-99%).`); else h2.push(`Quedó en <b>${Math.round(cv.pct)}%</b> (${pesoC(cv.venta)} de ${pesoC(cv.obj)}): no llegó al 90%.`);
+    if(cv.cob) b2.push(`Cumplió la cobertura de Sachets (${cv.sach}/${cv.ms}) y Pilas (${cv.pil}/${cv.mp}).`); else h2.push(`Cobertura no cumplida: Sachets ${cv.sach}/${cv.ms} · Pilas ${cv.pil}/${cv.mp}${cv.base?' → cobró la mitad del premio':''}.`);
+    if(cv.ocli){ if(cv.ncli>=cv.ocli) b2.push(`Clientes con compra: ${cv.ncli} de ${cv.ocli}.`); else h2.push(`Clientes con compra: ${cv.ncli} de ${cv.ocli} (no llegó al mínimo).`); }
+    if(dAnt.length){ if(!sinAnt) b2.push(`Vendió todos los días del mes.`); else h2.push(`${sinAnt} ${sinAnt===1?'día':'días'} sin venta en ${mesAntN.toLowerCase()}.`); }
+    cierre = `<div class="card">
+      <div class="row"><div class="lab">🏁 Cierre de ${mesAntN.toLowerCase()} · para la reunión de cierre</div><span class="pill t-${cv.prem?'green':'red'}">${cv.prem?'Premio '+pesoC(cv.prem):'Sin premio'}</span></div>
+      <div class="big">${Math.round(cv.pct)}% <small>${pesoC(cv.venta)} de ${pesoC(cv.obj)}</small></div>
+      ${barH(Math.min(1,cv.pct/100), cv.pct>=100?'good':cv.pct>=90?'warn':'bad', 0.9, '90%')}
+      ${b2.length?`<div style="margin-top:10px"><b class="c-good">👏 Para felicitar</b>${b2.map(t=>`<div class="note" style="margin:3px 0 0">· ${t}</div>`).join('')}</div>`:''}
+      ${h2.length?`<div style="margin-top:8px"><b class="c-bad">💬 Para conversar</b>${h2.map(t=>`<div class="note" style="margin:3px 0 0">· ${t}</div>`).join('')}</div>`:''}
+    </div>`;
+  }
+  /* ---- día a día ---- */
+  const maxV = Math.max(necDia, ...dias.map(d=>d.v), 1);
+  let acum = 0;
+  const filasD = dias.map(d=>{ acum+=d.v; const w=Math.round(d.v/maxV*100);
+    return `<tr><td>${DIAS.find(x=>x[0]===codDia(d.f))?.[1].slice(0,3)||''} ${fdate(d.f)}</td><td class="n"><b class="${d.v<20000?'c-bad':''}">${d.v<20000?'⛔ '+pesoC(d.v):pesoC(d.v)}</b></td>
+      <td style="width:38%"><div style="height:9px;border-radius:5px;background:${d.v<20000?'var(--bad)':'var(--good)'};width:${Math.max(3,w)}%"></div></td>
+      <td class="n">${d.pl?`${d.ef}/${d.pl}`:'—'}</td><td class="n">${pesoC(acum)}</td></tr>`; }).join('');
+  app.innerHTML = `
+  <header class="top">
+    <div class="brand">${LOGO()}<button class="vsel" id="fback">← Volver al equipo</button></div>
+    <div class="hello">${esc(nombreV(v.nombre))}</div>
+    <div class="sub">Ficha para la charla · ${mesN} · quedan ${P.diasRestan} días hábiles</div>
+  </header>
+  <main class="sheet">
+    <div class="card">
+      <div class="row"><div class="lab">Objetivo de ${mesN.toLowerCase()}</div>${v.objetivo?`<div class="faltan">falta <b>${pesoC(Math.max(0,v.objetivo-v.mtd))}</b></div>`:''}</div>
+      <div class="big">${pesoC(v.mtd)} ${v.objetivo?`<small>de ${pesoC(v.objetivo)}</small>`:''}</div>
+      ${v.objetivo?barH(pct,sem(r),esperado,'hoy: '+Math.round(esperado*100)+'%'):''}
+      <div class="note" style="margin-top:16px">${v.objetivo?`Proyecta cerrar en <b>${pesoC(proy)}</b> (${Math.round(r*100)}%). Necesita <b>${pesoC(necDia)}</b> por día · su promedio: ${pesoC(prom)}.`:''}</div>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="lab">Días con venta</div><div class="mid ${sinV.length?'c-bad':'c-good'}">${conV} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${dias.length}</small></div><div class="note">${sinV.length?sinV.length+' sin venta'+(racha>1?' · '+racha+' seguidos':''):'vendió todos los días'}</div></div>
+      <div class="card"><div class="lab">Clientes con compra</div><div class="mid">${cliMes}${v.objCli?` <small style="font-size:13px;color:var(--muted);font-weight:600">de ${v.objCli}</small>`:''}</div><div class="note">${ef&&ef.efectividad!=null?'efectividad '+Math.round(ef.efectividad)+'%':''}${cd.pC!=null?' · P&G / compran '+Math.round(cd.pC*100)+'%':''}</div></div>
+    </div>
+    <div class="grid2" style="margin-top:10px">
+      ${cov.map(c=>`<div class="card"><div class="lab">${c.n}</div><div class="mid ${c.v>=c.o?'c-good':c.v===0?'c-bad':'c-warn'}">${c.v} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${c.o}</small></div><div class="note">clientes en ${mesN.toLowerCase()}</div></div>`).join('')}
+      ${metaConq?`<div class="card"><div class="lab">Conquistá Filos</div><div class="mid ${combosF>=metaConq/2?'c-good':combosF?'c-warn':'c-bad'}">${combosF} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${metaConq}</small></div><div class="note">tiendas con combo (dic+ene)</div></div>`:''}
+    </div>
+    <div class="sec"><h2>💬 Para la charla de hoy</h2></div>
+    <div class="card">
+      ${bien.length?`<div><b class="c-good">👏 Para felicitar</b>${bien.map(t=>`<div class="note" style="margin:3px 0 0">· ${t}</div>`).join('')}</div>`:''}
+      ${hablar.length?`<div style="margin-top:${bien.length?10:0}px"><b class="c-bad">💬 Para conversar y comprometer</b>${hablar.map(t=>`<div class="note" style="margin:3px 0 0">· ${t}</div>`).join('')}</div>`:''}
+      ${!bien.length&&!hablar.length?'<div class="note">Sin datos suficientes todavía.</div>':''}
+      <div class="note" style="margin-top:10px;background:var(--bg);border-radius:9px;padding:7px 9px">Cerrá la charla con un compromiso concreto: cuántos pedidos, a qué clientes y qué productos (queda en "Mi minuto de oro").</div>
+    </div>
+    <div class="sec"><h2>📅 Día a día de ${mesN.toLowerCase()}</h2><span class="upd">venta P&G del día y acumulado</span></div>
+    <div class="card" style="padding:8px 10px">${dias.length?`<table><thead><tr><th>Día</th><th class="n">Venta</th><th></th><th class="n">Compraron</th><th class="n">Acumulado</th></tr></thead><tbody>${filasD}</tbody></table>
+      <div class="note">Necesita ${pesoC(necDia)} por día para llegar. ⛔ = día sin venta (menos de $20k). "Compraron" = clientes de la ruta del día que compraron.</div>`:'<div class="note">Todavía no hay días cargados este mes.</div>'}</div>
+    ${cierre?`<div class="sec"><h2>🏁 Cierre del mes anterior</h2></div>${cierre}`:''}
+    <div class="note" style="margin:10px 2px 18px">Datos al ${fdate(DATA.meta&&DATA.meta.ultimaFecha||'')}.</div>
+  </main>
+  <nav class="bottom"><div class="in">${navTabs()}</div></nav>`;
+  window.scrollTo({top:0});
+  bindTabs();
+  document.getElementById('fback').onclick = ()=>{ S.modo='sup'; render(); };
+}
+
+function enJuego(vends){
+  const conPFP = !!(DATA.pfp&&DATA.pfp.sellIn); /* DATA.pfp solo llega con la clave PFP */
+  const F = conPFP ? DATA.pfp : {sellIn:{total:0}, canales:[], sellOut:[], surtidoCandidatas:[]};
+  const P = DATA.planDia, mes = P.mes, mesN = MESES[+mes.slice(5,7)-1];
+  const SI = F.sellIn.total||0, ch = n=>F.canales.find(c=>c.canal===n)||{real:0,objetivo:0};
+  const aa = ch('Autoservicios'), al = ch('Almacenes');
+  const surOk = F.surtidoCategoriasAlcanzadas||0, surNext = F.surtidoProximoTierEn;
+  const surPct = surOk>=7?0.01:surOk>=6?0.0075:surOk>=4?0.005:0;
+  const nextPct = surNext===4?0.005:surNext===6?0.0075:surNext===7?0.01:0;
+  const so = (F.sellOut||[]).slice().sort((a,b)=>b.pctAlcance-a.pctAlcance);
+  const soOk = so.filter(s=>s.pctAlcance>=90);
+  const soCerca = so.filter(s=>s.pctAlcance<90 && s.pctAlcance>=60).slice(0,3);
+  const nomCat = c=>({'AFEITADO Y CUIDADO DE LA BARBA':'Afeitado','CUIDADO DEL CABELLO':'Cabello','CUIDADO FEMENINO':'Femenino','PILAS Y BATERIAS':'Pilas','CUIDADO DE LA ROPA':'Ropa','CUIDADO ORAL':'Oral','CUIDADO DEL BEBE':'Bebé','DESODORANTES':'Desodorantes'})[c]||c;
+  const fila = (ok, t, det, pct) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
+      <div><b>${ok?'✅':'🎯'} ${t}</b><div class="note" style="margin:1px 0 0">${det}</div></div>
+      <div style="text-align:right;white-space:nowrap"><b>${pct}</b><div class="note" style="margin:1px 0 0">≈ ${pesoC(SI*parseFloat(pct.replace(',','.'))/100)}</div></div></div>`;
+  const falta = c=>Math.max(0,c.objetivo-c.real);
+  /* Plan Fin de Año de Cobertura: 700 PDV con compra en el mes (cualquier marca New PGA) -> 0,5% del GIV del mes */
+  const cobMeta = 700, cobReal = (DATA.kpis&&DATA.kpis.ccc)||0;
+  const giv = ((F.sellIn.facturasPorMes)||{})[mes]||0;
+  const cliEq = vends.reduce((s,v)=>s+(v.cliMes||0),0);
+  const pCob = Math.min(1,cobReal/cobMeta);
+  return `<div class="card" style="border:2px solid #e8a317">
+    <div class="row"><div class="lab">💰 Qué está en juego · ${mesN}</div><div class="faltan">retornos de P&G</div></div>
+    ${conPFP ? `
+    <div class="note" style="margin-top:2px">P&G devuelve un % de lo que le compramos si llegamos a estos resultados. Lo comprado en el trimestre: <b>${pesoC(SI)}</b>.</div>
+    <div style="margin-top:8px;font-weight:700">1 · Cierre del PFP Oct-Dic <span class="note" style="font-weight:400">(cierra el ${fdate(F.vigenciaHasta)}${F.diasRestanTrim!=null?' · quedan '+F.diasRestanTrim+' días':''})</span></div>
+    ${fila(al.real>=al.objetivo,'Almacenes',`${AR.format(al.real)} de ${AR.format(al.objetivo)} clientes únicos · ${al.real>=al.objetivo?'logrado':'faltan <b>'+AR.format(falta(al))+'</b>'}`,'0,7%')}
+    ${fila(aa.real>=aa.objetivo,'Autoservicios',`${AR.format(aa.real)} de ${AR.format(aa.objetivo)} clientes únicos · ${aa.real>=aa.objetivo?'logrado':'faltan <b>'+AR.format(falta(aa))+'</b>'}`,'0,3%')}
+    ${fila(surPct>0 && !surNext,'Surtido (Mix)',`${surOk} de 8 categorías en objetivo${surNext?' · faltan <b>'+(surNext-surOk)+'</b> para llegar a '+surNext:''}${(F.surtidoCandidatas||[]).length?' (las más cerca: '+F.surtidoCandidatas.map(s=>nomCat(s.categoria)+' faltan '+AR.format(s.faltanClientes)).join(', ')+')':''}`, String(+((surNext?nextPct:surPct)*100).toFixed(2)).replace('.',',')+'%')}
+    ${fila(soOk.length>0,'Sell Out por categoría',`${soOk.length?'En 90%+: '+soOk.map(s=>nomCat(s.categoria)+' '+Math.round(s.pctAlcance)+'%').join(', ')+'. ':''}${soCerca.length?'Más cerca: '+soCerca.map(s=>nomCat(s.categoria)+' '+Math.round(s.pctAlcance)+'%').join(', ')+'.':'Ninguna categoría cerca del 90%.'} Cada categoría que llega paga sola (90% = 70%).`,'2%')}
+` : `<div style="margin-top:8px;font-weight:700">1 · Cierre del PFP Oct-Dic</div>
+    <div class="note">El detalle de lo que está en juego en el PFP (Almacenes, Autoservicios, Surtido y Sell Out) se ve entrando con la clave PFP (Gerencia → 💰 PFP y MSU).</div>`}
+    <div style="margin-top:10px;font-weight:700">2 · Plan Fin de Año de Cobertura <span class="note" style="font-weight:400">(1 al 31/12)</span></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
+      <div><b>${cobReal>=cobMeta?'✅':'🎯'} ${AR.format(cobReal)} de ${cobMeta} clientes</b> con compra New PGA en ${mesN.toLowerCase()} · faltan <b>${AR.format(Math.max(0,cobMeta-cobReal))}</b>
+        <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEq)}</b>. Filos, pilas y sachets cuentan solo con ½ cartel o más.</div></div>
+      <div style="text-align:right;white-space:nowrap"><b>0,5%</b><div class="note" style="margin:1px 0 0">de lo comprado en ${mesN.toLowerCase()}${giv?' ≈ '+pesoC(giv*0.005):''}</div></div></div>
+    ${barH(pCob, pCob>=1?'good':pCob>=((P.diasMes-P.diasRestan)/P.diasMes)?'warn':'bad', (P.diasMes-P.diasRestan)/P.diasMes, '')}
+    ${(()=>{ /* 3/12: Conquistá Filos (dic-26 + ene-27): bimestral, pero diciembre es el mes para trabajarlo.
+       Meta interna de tiendas con combo de filos: 253 (P&G pide 20% de la cobertura = ~201); por equipo Lucy 78 / Juan 175 (Excel Plan Conquista Filos). */
+      const fil = ((DATA.combos||{}).lista||[]).filter(x=>/^filos_/.test(x.id));
+      const supNom = S.sup==='Lucy'?'LUCY':'JUAN';
+      const cli = fil.reduce((s,x)=>s+((x.total||{}).acumCli||0),0);
+      const cliEqF = fil.reduce((s,x)=>s+(((x.porSupervisor||[]).find(y=>(y.supervisor||'').toUpperCase().startsWith(supNom))||{}).acumCli||0),0);
+      const metaEq = S.sup==='Lucy'?78:175, pF = Math.min(1,cli/253);
+      return `<div style="margin-top:10px;font-weight:700">3 · Conquistá Filos <span class="note" style="font-weight:400">(diciembre + enero · premio: moto para los 20 mejores distribuidores)</span></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
+        <div><b>${cli>=253?'✅':'🎯'} ${AR.format(cli)} tiendas con combo de filos</b> en ${mesN.toLowerCase()} · meta de los 2 meses <b>253</b>
+          <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEqF)}</b> de <b>${metaEq}</b>. Diciembre es el mes para hacer la base: en enero baja la actividad.</div></div>
+        <div style="text-align:right;white-space:nowrap"><b>3 pilares</b><div class="note" style="margin:1px 0 0">P&G puntúa</div></div></div>
+      ${barH(pF, pF>=0.5?'good':pF>=0.25?'warn':'bad', 0.5, '')}
+      <div class="note" style="margin-top:4px">1) Combos UG2/PB3 + Venus en el 20% de las tiendas · 2) Fotos con el material (exhibidor, ganchera, clipstrip) en 10 tiendas cuando llegue · 3) Vender más filos que en jul-sep (desde +10% triplica los puntos).</div>`; })()}
+    <div class="note" style="margin-top:6px">Los montos son aproximados con lo comprado hasta hoy (suben con las compras del mes). El cobro depende además del estado de cuenta con P&G (pagos en término).</div>
+  </div>`;
+}
+
 function renderSup(){
   const P = DATA.planDia, app = document.getElementById('app');
   const sup = SUP[S.sup], G = P.grupos[sup.grupo] || {objetivo:0,mtd:0,tend:0};
@@ -1913,6 +2081,7 @@ function renderSup(){
       <div class="msg">${pG>=esperado?`<span class="c-good">El equipo va adelante del ritmo</span>`:`<span class="c-bad">El equipo va atrás del ritmo (esperado a hoy ${Math.round(esperado*100)}%)</span>`}</div>
       <div class="note">Si sigue así cierra en <b>${pesoC(G.tend)}</b> (${Math.round(rG*100)}%). Necesita <b>${pesoC(Math.max(0,G.objetivo-G.mtd)/Math.max(1,P.diasRestan))}</b> por día.</div>
     </div>
+    ${enJuego(vends)}
     <div class="grid2">
       <div class="card"><div class="lab">Hoy${hhmm?' · '+hhmm+'hs':''}</div><div class="mid">${pesoC(hoyAgg.venta)}</div><div class="note">${fHoy?'ventas del '+fdate(fHoy):''}</div></div>
       <div class="card"><div class="lab">Compraron hoy</div><div class="mid">${hoyAgg.ef} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${hoyAgg.pl}</small></div><div class="note">clientes de la ruta (${hoyAgg.pl?Math.round(hoyAgg.ef/hoyAgg.pl*100):0}%)</div></div>
@@ -1973,7 +2142,7 @@ function renderSup(){
           ${mini('Efect. mes',efm)}
           ${f.cd.pC!=null?mini('P&G / compran',Math.round(f.cd.pC*100)+'%'):mini('Compran P&G',Math.round(f.cd.pA*100)+'%')}
         </div>
-        <button class="go" data-v="${v.cod}">Ver su día →</button>
+        <div style="display:flex;gap:8px"><button class="go" data-v="${v.cod}" style="flex:1">Ver su día →</button><button class="go fic" data-f="${v.cod}" style="flex:1;background:#0b2a4a">📋 Ficha para la charla</button></div>
       </div>`; }).join('')}
 
     <div class="sec"><h2>Ver detalle</h2></div>
@@ -1993,7 +2162,7 @@ function renderSup(){
   window.scrollTo({top:0});
   bindTabs();
   document.getElementById('ssel').onchange = e=>{ S.sup=e.target.value; ls.set('v3sup',S.sup); render(); };
-  document.querySelectorAll('.go').forEach(b=>b.onclick=()=>{ S.vend=b.dataset.v; S.modo='vend'; ls.set('v3vend',S.vend); ls.set('v3modo','vend'); render(); });
+  document.querySelectorAll('.go').forEach(b=>b.onclick=()=>{ if(b.dataset.f){ S.ficha=b.dataset.f; S.modo='fic'; return render(); } S.vend=b.dataset.v; S.modo='vend'; ls.set('v3vend',S.vend); ls.set('v3modo','vend'); render(); });
 }
 function detalleMixEquipo(supNombre){
   const M=(DATA.porEquipoMF||{})[supNombre]; if(!M||!M.familias) return '';
