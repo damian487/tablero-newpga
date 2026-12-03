@@ -2213,7 +2213,7 @@ function renderSup(){
 
     ${cierreSeccion(vends, (DATA.intradia&&DATA.intradia.fecha)||fHoy)}
     <div class="sec"><h2>Mi equipo</h2><span class="upd">primero los que más necesitan ayuda</span></div>
-    <button class="go" id="ficheq" style="width:100%;margin:0 0 10px;background:#0b2a4a;color:#fff;border-color:#0b2a4a">👥 Ficha del equipo para la reunión grupal</button>
+    <button class="go" id="ficheq" style="width:100%;margin:0 0 10px;background:#0b2a4a;color:#fff;border-color:#0b2a4a"><span style="filter:brightness(0) invert(1)">👥</span> Ficha del equipo para la reunión grupal</button>
     <div class="card note" style="margin:0 0 10px">🤝 Compromisos para el ${fComp===hoyStr()?'día de hoy':DIAS.find(d=>d[0]===codDia(fComp))[1].toLowerCase()+' '+fdate(fComp)}: ${compOk?`<b>${nComp} de ${vends.length}</b> vendedores con compromiso registrado.${nComp<vends.length?' Sin registro: '+vends.filter(v=>!compDe(v.cod,fComp)).map(v=>esc(nombreV(v.nombre).split(' ')[0])).join(', ')+'.':''}`:'buscando…'}${compFallaNota(fComp)}</div>
     ${filas.map(f=>{ const v=f.v, h=f.hoy, s=sem(f.r);
       const efm = f.ef&&f.ef.efectividad!=null ? Math.round(f.ef.efectividad)+'%' : '—';
