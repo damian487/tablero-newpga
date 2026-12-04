@@ -2134,12 +2134,25 @@ function enJuego(vends){
       const cli = fil.reduce((s,x)=>s+((x.total||{}).acumCli||0),0);
       const cliEqF = fil.reduce((s,x)=>s+(((x.porSupervisor||[]).find(y=>(y.supervisor||'').toUpperCase().startsWith(supNom))||{}).acumCli||0),0);
       const metaEq = S.sup==='Lucy'?78:175, pF = Math.min(1,cli/253);
+      /* 4/12: pilar 3 Sell Out = toda la categoria AFEITADO Y CUIDADO DE LA BARBA (mail Joaquin 4/12).
+         Criterio tablero: base ago-sep 0,608 MSU/mes -> Ix 110 = 0,669 MSU/mes. Estimado P&G (Venus/Mach3 completo): base 0,784, oct Ix 128, nov Ix 115. */
+      const BASE_SO=0.608, META_SO=BASE_SO*1.10, espSO=P.diasMes?(P.diasMes-P.diasRestan)/P.diasMes:0;
+      const soMes=(((DATA.msu||{}).porRubroMes)||[]).filter(x=>x.rubro==='AFEITADO Y CUIDADO DE LA BARBA'&&x.mes===P.mes).reduce((s,x)=>s+(x.msu||0),0);
+      const soProy=espSO>0?soMes/espSO:0, ixSO=Math.round(soProy/BASE_SO*100);
+      const ptsSO = ix=> ix<100?0 : 10+(ix-100)*(ix>=110?3:ix>=105?2:1);
+      const f2=n=>n.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
       return `<div style="margin-top:10px;font-weight:700">3 · Conquistá Filos <span class="note" style="font-weight:400">(diciembre + enero · premio: moto para los 20 mejores distribuidores)</span></div>
       <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
         <div><b>${cli>=253?'✅':'🎯'} ${AR.format(cli)} tiendas con combo de filos</b> en ${mesN.toLowerCase()} · meta de los 2 meses <b>253</b>
           <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEqF)}</b> de <b>${metaEq}</b>. Diciembre es el mes para hacer la base: en enero baja la actividad.</div></div>
         </div>
       ${barH(pF, pF>=0.5?'good':pF>=0.25?'warn':'bad', 0.5, '')}
+      <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;margin-top:4px;border-top:1px solid var(--line,#e6e9ef)">
+        <div><b>${ixSO>=110?'✅':'🎯'} Sell Out Afeitado y Cuidado de la Barba</b> (toda la categoría)
+          <div class="note" style="margin:1px 0 0">${mesN} lleva <b>${f2(soMes)} MSU</b> · al ritmo actual cierra en <b>${f2(soProy)}</b>${espSO<0.25?' <i>(primeros días: proyección poco firme)</i>':''} · meta Ix 110 = <b>${f2(META_SO)} MSU/mes</b></div></div>
+        <div style="text-align:right;white-space:nowrap"><b>Ix ${ixSO}</b><div class="note" style="margin:1px 0 0">${ptsSO(ixSO)} puntos</div></div></div>
+      ${barH(Math.min(1,soMes/META_SO), soProy>=META_SO?'good':soProy>=BASE_SO?'warn':'bad', espSO, '')}
+      <div class="note" style="margin-top:3px">Medido como el tablero (base ago-sep ${f2(BASE_SO)} MSU/mes). Con el cálculo estimado de P&G, que cuenta Venus completo, octubre dio Ix 128 y noviembre 115. La base oficial la manda P&G. Enero suele ser flojo: conviene adelantar volumen en diciembre.</div>
       <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Ver los 3 pilares y cómo se suman puntos</summary>
         <div style="font-size:13px;line-height:1.45;margin-top:6px">
           <div><b>1 · Ejecución — 100 puntos (excluyente)</b><br>Fotos con la app Timestamp en <b>10 tiendas distintas</b> con el material de filos colocado, antes del 31/01. Las 3 tiendas con exhibidor llevan el kit completo (exhibidor + ganchera + clipstrip); las otras 7, ganchera + clipstrip. <b>Sin este pilar no se entra al ranking.</b></div>
