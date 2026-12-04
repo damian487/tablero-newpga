@@ -364,6 +364,22 @@ function indexarFocos(D){
 }
 
 /* ---------- arranque ---------- */
+/* 4/12 (Damian): "planificados" = ruta REAL de cada fecha con las rutas vivas de Gescom (planDia),
+   la misma cuenta que "Ruta de hoy" y el mapa. Mensuales/quincenales solo la semana que les toca. */
+function ajustarRuta(D){
+  try{
+    const cl=(D.planDia&&D.planDia.clientes)||[], RD=D.reporteDiario||{}; if(!cl.length) return D;
+    const idx={}; cl.forEach(c=>(c.d||'').split(' ').forEach(dc=>{ if(!dc) return; const k=c.v+'|'+dc; (idx[k]=idx[k]||[]).push(c); }));
+    Object.keys(RD).forEach(f=>{ const R=RD[f]; if(!R||!R.porVendedor) return;
+      const dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()];
+      const sup={};
+      R.porVendedor.forEach(x=>{ const l=idx[String(x.cod)+'|'+dc]; if(l){ x.planificados=new Set(l.filter(c=>esVisita(c.fr,c.pv,f)).map(c=>c.c)).size; x.efectividad=x.planificados?Math.round(1000*x.efectivos/x.planificados)/10:0; }
+        const sk=x.supervisor||''; sup[sk]=(sup[sk]||0)+(x.planificados||0); });
+      (R.porSupervisor||[]).forEach(s=>{ if(sup[s.supervisor]!=null){ s.planificados=sup[s.supervisor]; s.efectividad=s.planificados?Math.round(1000*s.efectivos/s.planificados)/10:0; } });
+    });
+  }catch(_){}
+  return D;
+}
 function start(){
   const P = DATA.planDia;
   const app = document.getElementById('app');
@@ -2366,7 +2382,7 @@ function detalleRanking(v,P){
     try{
       const r=await fetch(WORKER_URL,{headers:pwHeaders(p)});
       if(!r.ok) throw new Error('HTTP '+r.status);
-      DATA=await r.json(); PW_MEM=p;
+      DATA=ajustarRuta(await r.json()); PW_MEM=p;
       try{sessionStorage.setItem(PW_KEY,p);}catch(_){}
       gate.remove(); start(); autoRefresco(p);
     }catch(e){
@@ -2387,7 +2403,7 @@ function detalleRanking(v,P){
     async function traer(){
       ultimo=Date.now();
       try{ const r=await fetch(WORKER_URL,{headers:pwHeaders(p),cache:'no-store'}); if(!r.ok) return; const d=await r.json();
-        if(firma(d)!==firma(DATA)){ DATA=d; redibujar(); } }catch(_){}
+        if(firma(d)!==firma(DATA)){ DATA=ajustarRuta(d); redibujar(); } }catch(_){}
     }
     setInterval(()=>{ if(!document.hidden) traer(); else if(pendiente) redibujar(); }, 10*60000);
     setInterval(()=>{ if(!document.hidden) cambioDeDia(); }, 60000);
