@@ -300,13 +300,16 @@ function hoyStr(){ const n=new Date(); return n.getFullYear()+'-'+String(n.getMo
 /* 20/11 (pedido de los vendedores): despues del cierre del dia el tablero ya planifica el proximo dia habil,
    asi a la tarde/noche pueden ver su Minuto de oro de manana y dejar el compromiso cargado. */
 const CIERRE_MIN = 15*60+45;                           /* 15:45 ART: desde ahi se muestra el plan de manana (ultima venta: 15:30) */
-const NO_LABORA = ['2026-12-24','2026-12-25','2026-12-31'];         /* dias sin salida a la calle (para saltear al buscar el proximo) */
-const FERIADOS_SRV = ['2026-11-20','2026-12-24','2026-12-25','2026-12-31']; /* los mismos que usa el Worker para contar dias habiles */
+const NO_LABORA = ['2026-12-24','2026-12-25','2026-12-31','2027-01-01'];         /* dias sin salida a la calle (para saltear al buscar el proximo) */
+const FERIADOS_SRV = ['2026-11-20','2026-12-24','2026-12-25','2026-12-31','2027-01-01']; /* los mismos que usa el Worker para contar dias habiles */
 const SABADOS_HAB = ['2026-12-12','2026-12-19','2027-01-09']; /* sabados que se trabajan: 12 y 19/12 por el 24 y 25; 9/1 por el 31/12 (Damian 7/12) */
+/* sabado de trabajo = ruta del lunes de esa semana (Damian 7/12): dia de ruta y fecha para la frecuencia */
+function diaRuta(f){ return SABADOS_HAB.includes(f)?'Lu':['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()]; }
+function fechaRuta(f){ if(!SABADOS_HAB.includes(f)) return f; const d=new Date(f+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()-5); return d.toISOString().slice(0,10); }
 function sumaDia(f,n){ const d=new Date(f+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
-function proxHabil(f){ let d=f; do{ d=sumaDia(d,1); }while([0,6].includes(new Date(d+'T12:00:00Z').getUTCDay())||NO_LABORA.includes(d)); return d; }
+function proxHabil(f){ let d=f; do{ d=sumaDia(d,1); }while(([0,6].includes(new Date(d+'T12:00:00Z').getUTCDay())&&!SABADOS_HAB.includes(d))||NO_LABORA.includes(d)); return d; }
 /* dia que se esta planificando: hoy hasta las 15:45; despues del cierre (o fin de semana), el proximo dia habil */
-function diaPlan(){ const h=hoyStr(), w=new Date(h+'T12:00:00').getDay(); return (w===0||w===6||NO_LABORA.includes(h)||(()=>{ const n=new Date(); return n.getHours()*60+n.getMinutes()>=CIERRE_MIN; })())?proxHabil(h):h; }
+function diaPlan(){ const h=hoyStr(), w=new Date(h+'T12:00:00').getDay(); return (w===0||(w===6&&!SABADOS_HAB.includes(h))||NO_LABORA.includes(h)||(()=>{ const n=new Date(); return n.getHours()*60+n.getMinutes()>=CIERRE_MIN; })())?proxHabil(h):h; }
 function codDia(f){ const w=new Date(f+'T12:00:00').getDay(); return DIAS[(w>=1&&w<=5?w:1)-1][0]; }
 /* venta que hay que traer en la fecha f: lo que falta del objetivo repartido en los dias habiles que quedan desde f
    (el Worker lo calcula para el dia de su corrida; si f es posterior se descuentan los dias del medio) */
@@ -316,8 +319,8 @@ const llegoObj = v => v.objetivo>0 && (v.mtd||0)>=v.objetivo;
 const subeEscala = v => v.objetivo>0 && (v.mtd||0)/v.objetivo<1.10 ? ' Recordá que podés seguir subiendo de escala para llevarte más $$$.' : '';
 function promDia(v){ const P=DATA.planDia; return Math.round((v.mtd||0)/Math.max(1,(P.diasMes||0)-(P.diasRestan||0))); }
 function metaDia(v,f){ const P=DATA.planDia; if(llegoObj(v)) return promDia(v); if(!P.hoy||f<=P.hoy) return v.hoy; return Math.round(Math.max(0,(v.objetivo||0)-(v.mtd||0))/restanDesde(f)); }
-function fechaDeDia(ref,dia){ const d=new Date(ref+'T00:00:00Z'); const iso=d.getUTCDay()||7; d.setUTCDate(d.getUTCDate()-(iso-1)+(DOW[dia]-1)); return d.toISOString().slice(0,10); }
-function esVisita(fr,pv,fecha){ if(fr!=='Quincenal'&&fr!=='Mensual') return true; if(!pv) return true; const per=fr==='Quincenal'?14:28; const dd=Math.round((new Date(fecha+'T00:00:00Z')-new Date(pv+'T00:00:00Z'))/864e5); return ((dd%per)+per)%per===0; }
+function fechaDeDia(ref,dia){ if(dia==='Lu'&&SABADOS_HAB.includes(ref)) return ref; const d=new Date(ref+'T00:00:00Z'); const iso=d.getUTCDay()||7; d.setUTCDate(d.getUTCDate()-(iso-1)+(DOW[dia]-1)); return d.toISOString().slice(0,10); }
+function esVisita(fr,pv,fecha){ if(fr!=='Quincenal'&&fr!=='Mensual') return true; if(!pv) return true; fecha=fechaRuta(fecha); const per=fr==='Quincenal'?14:28; const dd=Math.round((new Date(fecha+'T00:00:00Z')-new Date(pv+'T00:00:00Z'))/864e5); return ((dd%per)+per)%per===0; }
 const titulo = s => String(s||'').toLowerCase().replace(/(^|\s)\S/g,m=>m.toUpperCase());
 /* "V. 6 ANGELA ECHEVERRIA" / "V. 24 KAF DANIEL SANCHEZ" / "Vendedor 51 Martin" -> "Angela Echeverria" */
 const nombreV = s => titulo(String(s||'').replace(/^(V\.|Vendedor|Mayorista)\s*\d+\s*/i,'').replace(/^KAF\s+/i,''));
@@ -372,7 +375,7 @@ function ajustarRuta(D){
     const cl=(D.planDia&&D.planDia.clientes)||[], RD=D.reporteDiario||{}; if(!cl.length) return D;
     const idx={}; cl.forEach(c=>(c.d||'').split(' ').forEach(dc=>{ if(!dc) return; const k=c.v+'|'+dc; (idx[k]=idx[k]||[]).push(c); }));
     Object.keys(RD).forEach(f=>{ const R=RD[f]; if(!R||!R.porVendedor) return;
-      const dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()];
+      const dc=diaRuta(f);
       const sup={};
       R.porVendedor.forEach(x=>{ const l=idx[String(x.cod)+'|'+dc]; if(l){ x.planificados=new Set(l.filter(c=>esVisita(c.fr,c.pv,f)).map(c=>c.c)).size; x.efectividad=x.planificados?Math.round(1000*x.efectivos/x.planificados)/10:0; }
         const sk=x.supervisor||''; sup[sk]=(sup[sk]||0)+(x.planificados||0); });
@@ -413,7 +416,7 @@ function render(){
   if(S.modo==='alc') return renderAlcance();
   const P = DATA.planDia, app = document.getElementById('app');
   const v = P.vendedores.find(x=>x.cod===S.vend);
-  const hoy = hoyStr(), base = diaPlan(), fecha = fechaDeDia(base,S.dia), diaN = DIAS.find(d=>d[0]===S.dia)[1];
+  const hoy = hoyStr(), base = diaPlan(), fecha = fechaDeDia(base,S.dia), diaN = SABADOS_HAB.includes(fecha)?'Sábado':DIAS.find(d=>d[0]===S.dia)[1];
   const dowHoy = new Date(base+'T12:00:00').getDay(), maniana = base!==hoy, metaBase = metaDia(v,base);
   const diaBaseN = DIAS.find(d=>d[0]===codDia(base))[1].toLowerCase();
   const transc = Math.max(0,(P.diasMes-P.diasRestan)), esperado = P.diasMes? transc/P.diasMes : 0;
@@ -836,7 +839,7 @@ let __cliIdx=null;
 function cliInfo(cod){ if(!__cliIdx||__cliIdx.d!==DATA){ const m={}; (DATA.planDia.clientes||[]).forEach(c=>{ if(!m[c.c]) m[c.c]=c; }); __cliIdx={d:DATA,m}; } return __cliIdx.m[String(cod)]; }
 function fichaPDV(cod,fecha){ const c=cliInfo(cod); if(!c) return '<span style="color:#888">No está en la ruta de Gescom</span>';
   const dias=(c.d||'').split(' ').filter(Boolean).map(d=>DIAN[d]||d).join(', ');
-  let fuera=''; if(fecha){ const dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(fecha+'T12:00:00').getDay()]; if(c.d&&!(c.d.split(' ').includes(dc))) fuera='<br><span style="color:#b26a00">⚠️ Hoy no es su día de visita</span>'; }
+  let fuera=''; if(fecha){ const dc=diaRuta(fecha); if(c.d&&!(c.d.split(' ').includes(dc))) fuera='<br><span style="color:#b26a00">⚠️ Hoy no es su día de visita</span>'; }
   const kp=kafPar(cod);
   return `${c.sg?'<b>Cliente '+esc(c.sg)+'</b> · ':''}${esc(c.canal||'Sin canal')} · ${esc(c.fr||'Semanal')}${dias?' ('+esc(dias)+')':''}${fuera}${kp?'<br><span style="color:#6a3fb5;font-weight:700">'+kafTxt(kp)+'</span>':''}`; }
 /* cliente de la ruta de Juan que en P&G lo atiende el KAF (mismo CUIT): el vendedor va solo por Pepsico */
@@ -948,7 +951,7 @@ function kafSemana(cod){
   return out;
 }
 function rutaSplit(cod, gg, f){
-  f=f||hoyStr(); const dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()];
+  f=f||hoyStr(); const dc=diaRuta(f);
   const rutaC=DATA.planDia.clientes.filter(c=>c.v===String(cod)&&(c.d||'').split(' ').includes(dc)&&esVisita(c.fr,c.pv,f));
   const ruta=new Set(rutaC.map(c=>String(c.c)));
   const ps=(gg&&gg.puntos)||[], enR=ps.filter(p=>ruta.has(String(p.clienteId))), fueraR=ps.filter(p=>!ruta.has(String(p.clienteId)));
@@ -1828,7 +1831,7 @@ function snapCargar(f){
       reRender(); });
 }
 function cierreVend(v, f, SN){
-  const P=DATA.planDia, dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()];
+  const P=DATA.planDia, dc=diaRuta(f);
   const mios=P.clientes.filter(c=>c.v===v.cod), compro=c=>c.u===f;
   const vistos=new Set(), compraronHoy=mios.filter(c=>compro(c)&&!vistos.has(c.c)&&vistos.add(c.c));
   const cmV=(DATA.coberturaMarcas||{})[v.cod], nm={}; ((cmV&&cmV.clientes)||[]).forEach(x=>{ nm[String(x.cod)]=x.nMarcas; });
@@ -1900,7 +1903,7 @@ function diasMesVend(cod, mes){
   return Object.keys(RD).filter(f=>f.startsWith(mes) && ((RD[f].kpis||{}).ccc||0)>0).sort().map(f=>{
     const x=(RD[f].porVendedor||[]).find(r=>String(r.cod)===String(cod))||{};
     /* 3/12: la ruta REAL de esa fecha (respeta mensuales/quincenales), no todos los asignados a ese dia de la semana */
-    const dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()];
+    const dc=diaRuta(f);
     const pl=new Set(((DATA.planDia||{}).clientes||[]).filter(c=>c.v===String(cod)&&(c.d||'').split(' ').includes(dc)&&esVisita(c.fr,c.pv,f)).map(c=>c.c)).size;
     return {f, v:x.ventaBruta||0, ef:x.efectivos||0, pl:pl||x.planificados||0};
   });
