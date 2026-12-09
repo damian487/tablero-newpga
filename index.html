@@ -362,12 +362,22 @@ const PFP_CN={R:'Ropa',F:'Femenino',P:'Pilas'};
 const PFP_VAL={R:8900,F:11200,P:5600}; PFP_VAL.a=PFP_VAL.R+PFP_VAL.F+PFP_VAL.P;
 const PFP_PROD={R:'Downy 350/500',F:'Always',P:'Pilas AAA/AA'};
 function pfpObj(D){ D=D||DATA; return (D.pfpAvance&&D.pfpAvance.obj)||null; }
+function habDesde(f,hasta){ let n=0; for(let d=f; d<=hasta; d=sumaDia(d,1)){ const w=new Date(d+'T12:00:00Z').getUTCDay(); if(SABADOS_HAB.includes(d)||(w!==0&&w!==6&&!FERIADOS_SRV.includes(d))) n++; } return Math.max(1,n); }
+/* 9/12 Damian: para el supervisor, por vendedor y fecha: lo que NECESITABA traer ese dia (lo que le faltaba al empezar el dia
+   repartido en los dias que quedaban) y lo que TRAJO (clientes nuevos para el trimestre con primera compra ese dia). */
+function pfpDiaV(cod,f){
+  const pl=PFP_PLAN.v[String(cod)], O=pfpObj(); if(!pl||!O||!O.nuevos||f<PFP_PLAN.desde||f>PFP_PLAN.hasta) return null;
+  const nv=O.nuevos.filter(x=>x[1]===String(cod)), r=habDesde(f,PFP_PLAN.hasta);
+  return ['a','R','F','P'].filter(k=>pl.m[k]).map(k=>{ const antes=nv.filter(x=>x[2]===k&&x[3]<f).length, falta=Math.max(0,pl.m[k]-antes);
+    return {k, m:pl.m[k], antes, nec:falta?Math.ceil(falta/r):0, trajo:nv.filter(x=>x[2]===k&&x[3]===f).map(x=>x[0])}; });
+}
 /* avance y lo que toca por dia de un vendedor */
 function pfpPlanV(cod,fecha){
   const pl=PFP_PLAN.v[String(cod)], O=pfpObj(); if(!pl||!O||fecha<PFP_PLAN.desde||fecha>PFP_PLAN.hasta) return null;
   const hoy={a:0,R:0,F:0,P:0}; O.alm.forEach(x=>{ if(x[1]===String(cod)) hoy.a++; }); O.sur.forEach(x=>{ if(x[1]===String(cod)) for(const ch of x[2]) hoy[ch]++; });
+  const nv=O.nuevos?O.nuevos.filter(x=>x[1]===String(cod)&&x[3]<=fecha):null;
   const r=Math.max(1,restanDesde(fecha)), out=[];
-  for(const k of ['a','R','F','P']){ const m=pl.m[k]; if(!m) continue; const av=Math.max(0,pl.b[k]-hoy[k]), falta=Math.max(0,m-av);
+  for(const k of ['a','R','F','P']){ const m=pl.m[k]; if(!m) continue; const av=nv?nv.filter(x=>x[2]===k).length:Math.max(0,pl.b[k]-hoy[k]), falta=Math.max(0,m-av);
     out.push({k, n:k==='a'?'Almacenes nuevos':PFP_CN[k], m, av, falta, dia:falta?Math.ceil(falta/r):0}); }
   return out;
 }
@@ -711,6 +721,20 @@ function renderDia(){
         <div style="margin-top:6px">${xs.map(filaV).join('')}</div>
         <div class="note">${xs.filter(x=>x.ventaH<20000).length} de ${xs.length} sin venta este día</div></div>`; }).join('')}
 
+    ${(()=>{ const O=pfpObj(); if(!O||!O.nuevos||f<PFP_PLAN.desde||f>PFP_PLAN.hasta) return '';
+      const vs=vendsEq.filter(v=>PFP_PLAN.v[String(v.cod)]&&(!vSel||String(v.cod)===String(vSel))).map(v=>({v,d:pfpDiaV(v.cod,f)})).filter(x=>x.d);
+      if(!vs.length) return '';
+      const rsC={}; (P.clientes||[]).forEach(c=>{ rsC[String(c.c)]=rsC[String(c.c)]||titulo(limpio(c.rs)); });
+      const NK={a:'Almacenes',R:'Downy',F:'Always',P:'Pilas'};
+      const cel=(d,k)=>{ const x=d.find(y=>y.k===k); if(!x) return '<td class="n">—</td>'; const t=x.trajo.length; return `<td class="n"><b class="c-${t>=x.nec?'good':t?'warn':'bad'}">${t}</b> <span class="note" style="margin:0">/ ${x.nec}</span></td>`; };
+      const tot=k=>vs.reduce((s,x)=>{ const y=x.d.find(z=>z.k===k); return [s[0]+(y?y.trajo.length:0),s[1]+(y?y.nec:0)]; },[0,0]);
+      return `<div class="sec"><h2>Clientes que suman</h2><span class="upd">${fdate(f)} · trajo / necesitaba</span></div>
+      <div class="card"><table><thead><tr><th>Vendedor</th>${['a','R','F','P'].map(k=>`<th class="n">${NK[k]}</th>`).join('')}</tr></thead><tbody>
+        ${vs.map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td>${['a','R','F','P'].map(k=>cel(x.d,k)).join('')}</tr>`).join('')}
+        ${vs.length>1?`<tr class="me"><td>Total</td>${['a','R','F','P'].map(k=>{ const [t,n]=tot(k); return `<td class="n">${t} / ${n}</td>`; }).join('')}</tr>`:''}
+      </tbody></table>
+      ${(()=>{ const det=vs.filter(x=>x.d.some(y=>y.trajo.length)); return det.length?`<details style="margin-top:8px"><summary class="note" style="margin:0">Ver qué clientes trajo cada uno</summary>${det.map(x=>`<div class="note" style="margin:6px 0 0"><b>${esc(nombreV(x.v.nombre))}</b>: ${x.d.filter(y=>y.trajo.length).map(y=>`${NK[y.k]}: ${y.trajo.map(c=>esc(c+' '+(rsC[c]||''))).join(', ')}`).join(' · ')}</div>`).join('')}</details>`:''; })()}
+      <div class="note">Necesitaba = lo que le faltaba de su meta de diciembre al empezar el día, repartido en los días que quedaban. Trajo = clientes nuevos para el trimestre (primera compra desde el 1/10) que le compraron ese día: almacenes con cualquier P&G, y Downy, Always o Pilas en Autoservicios y Almacenes.</div></div>`; })()}
     <div class="sec"><h2>Ver detalle</h2></div>
     <details class="card"${serieMes.length?'':' hidden'}><summary>El mes, día por día <span class="sm">${serieMes.length} días · ${pesoC(acumMes)}</span></summary><div class="in">
       ${svgBarras(serieMes,f)}
