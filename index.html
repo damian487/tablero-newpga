@@ -323,7 +323,7 @@ function fechaDeDia(ref,dia){ if(dia==='Lu'&&SABADOS_HAB.includes(ref)) return r
 /* 8/12 Damian: clientes que YA llevaron un combo vigente (tope por tienda) -> se marcan en rojo en el plan del dia para no volver a ofrecerlo */
 let _cmbCli=null, _cmbKey='';
 function combosDelCli(cli,fecha){ const L=((DATA.combos||{}).lista)||[]; const key=fecha+'|'+L.length;
-  if(_cmbKey!==key){ _cmbKey=key; _cmbCli={}; L.filter(cb=>cb.clientes&&(!cb.hasta||cb.hasta>=fecha)).forEach(cb=>cb.clientes.forEach(x=>{ (_cmbCli[String(x.c)]=_cmbCli[String(x.c)]||[]).push({n:String(cb.nombre||'').replace(/^Combo\s*/i,'').replace(/(^|\s)(Autoservicios?|Almacen(es)?|Almacén|Kioscos?|Tradicional(es)?|AASS|Alm|Auto)(?=\s|$)/gi,' ').replace(/\s{2,}/g,' ').trim(),f:x.f,k:x.n}); })); }
+  if(_cmbKey!==key){ _cmbKey=key; _cmbCli={}; L.filter(cb=>cb.clientes&&(!cb.hasta||cb.hasta>=fecha)).forEach(cb=>cb.clientes.forEach(x=>{ (_cmbCli[String(x.c)]=_cmbCli[String(x.c)]||[]).push({n:String(cb.nombre||'').replace(/^Combo\s*/i,'').replace(/(^|\s)(Autoservicios?|Almacen(es)?|Almacén|Kioscos?|Tradicional(es)?|AASS|Alm|Auto|Octubre|Noviembre|Diciembre|\d)(?=\s|$)/gi,' ').replace(/\s{2,}/g,' ').trim(),f:x.f,k:x.n}); })); }
   return _cmbCli[String(cli)]||[]; }
 function txtCombos(cs){ return '🚫 Ya llevó combo: '+cs.map(x=>x.n+' ('+fdate(x.f)+')').join(' · ')+' — no ofrecer'; }
 function esVisita(fr,pv,fecha){ if(fr!=='Quincenal'&&fr!=='Mensual') return true; if(!pv) return true; fecha=fechaRuta(fecha); const per=fr==='Quincenal'?14:28; const dd=Math.round((new Date(fecha+'T00:00:00Z')-new Date(pv+'T00:00:00Z'))/864e5); return ((dd%per)+per)%per===0; }
