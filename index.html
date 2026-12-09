@@ -979,10 +979,10 @@ function minutoDeOro(v, conTags, fecha){
     </div>
     ${(()=>{ const pp=pfpPlanV(v.cod,fecha); if(!pp||!pp.length) return ''; const pend=pp.filter(x=>x.falta);
       const val=pend.reduce((t,x)=>t+x.dia*PFP_VAL[x.k],0), alm=pend.find(x=>x.k==='a'), aut=pend.find(x=>x.k==='u'), sur=pend.filter(x=>x.k!=='a'&&x.k!=='u');
-      const ab=[alm?`${alm.dia} almacén${alm.dia>1?'es':''}`:'',aut?`${aut.dia} autoservicio${aut.dia>1?'s':''}`:''].filter(Boolean).join(' y ');
-      const txt=[ab?`abrí <b>${ab}</b> con el pedido de entrada (Downy + Always + Pilas ≈ ${pesoC(PFP_VAL.a)} c/u)`:'',
-                 sur.length?`sumá ${sur.map(x=>`<b>${PFP_PROD[x.k]}</b> en ${x.dia} cliente${x.dia>1?'s':''}`).join(', ')}`:''].filter(Boolean).join(' y ');
-      return `<div class="oropr" style="padding:8px 10px;margin-bottom:6px">🎯 <b>Clientes que suman ${esHoy?'hoy':'ese día'}</b>: ${pend.length?`${txt}. Son ≈ <b>${pesoC(val)}</b> de venta${metaV?` (${Math.round(100*val/metaV)}% de tu meta ${esHoy?'de hoy':'del día'})`:''}.`:'<b>¡ya cumpliste tu plan de diciembre!</b>'}
+      const ab=[alm?`${alm.dia} Almacén${alm.dia>1?'es':''}`:'',aut?`${aut.dia} Autoservicio${aut.dia>1?'s':''}`:''].filter(Boolean).join(' y ');
+      const txt=[ab?`Sumá <b>${ab}</b> con el pedido de entrada (Downy + Always + Pilas ≈ ${pesoC(PFP_VAL.a)} c/u)`:'',
+                 sur.length?`${ab?'agregá':'Sumá'} ${sur.map(x=>`<b>${PFP_PROD[x.k]}</b> en ${x.dia} cliente${x.dia>1?'s':''}`).join(', ')}`:''].filter(Boolean).join(' y ');
+      return `<div class="oropr" style="padding:8px 10px;margin-bottom:6px">🎯 <b>Clientes que Suman!!!</b>: ${pend.length?`${txt}. Son ≈ <b>${pesoC(val)}</b> de venta${metaV?` (${Math.round(100*val/metaV)}% de tu meta ${esHoy?'de hoy':'del día'})`:''}.`:'<b>¡ya cumpliste tu plan de diciembre!</b>'}
         <div class="note" style="margin:3px 0 0">Llevás desde el 10/12: ${pp.map(x=>`${x.k==='a'?'almacenes nuevos':x.k==='u'?'autoservicios nuevos':PFP_PROD[x.k]} ${x.av}/${x.m}${x.falta?'':' ✓'}`).join(' · ')}. En tu ruta están marcados con 🎯.</div></div>`; })()}
     ${v.premio?premioDetalle(v,P,faltaObj):(v.premio===null&&v.objetivo?`<div class="oropr" style="padding:8px 10px">💰 <b>Premio -----</b> (a definir): ${faltaObj>0?`te faltan <b>${pesoC(faltaObj)}</b> para tu objetivo (${pesoC(faltaObj/Math.max(1,P.diasRestan))} por día)`:`<b>¡Llegaste a tu objetivo!</b> Seguí sumando.`}</div>`:'')}`)}
     ${clave.length?Q(2,'¿Qué salgo a buscar?',clave.map(c=>{ const cs=combosDelCli(c.c,fecha); return `<div class="oroc"><b>${esc(c.c)} · ${esc(titulo(limpio(c.rs)))}</b><span>${esc(queOfrecer(c))}</span>${cs.length?`<span style="color:#c62828;font-weight:700">${esc(txtCombos(cs))}</span>`:''}</div>`; }).join('')):''}
