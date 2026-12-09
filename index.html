@@ -320,6 +320,12 @@ const subeEscala = v => v.objetivo>0 && (v.mtd||0)/v.objetivo<1.10 ? ' Recordá 
 function promDia(v){ const P=DATA.planDia; return Math.round((v.mtd||0)/Math.max(1,(P.diasMes||0)-(P.diasRestan||0))); }
 function metaDia(v,f){ const P=DATA.planDia; if(llegoObj(v)) return promDia(v); if(!P.hoy||f<=P.hoy) return v.hoy; return Math.round(Math.max(0,(v.objetivo||0)-(v.mtd||0))/restanDesde(f)); }
 function fechaDeDia(ref,dia){ if(dia==='Lu'&&SABADOS_HAB.includes(ref)) return ref; const d=new Date(ref+'T00:00:00Z'); const iso=d.getUTCDay()||7; d.setUTCDate(d.getUTCDate()-(iso-1)+(DOW[dia]-1)); return d.toISOString().slice(0,10); }
+/* 8/12 Damian: clientes que YA llevaron un combo vigente (tope por tienda) -> se marcan en rojo en el plan del dia para no volver a ofrecerlo */
+let _cmbCli=null, _cmbKey='';
+function combosDelCli(cli,fecha){ const L=((DATA.combos||{}).lista)||[]; const key=fecha+'|'+L.length;
+  if(_cmbKey!==key){ _cmbKey=key; _cmbCli={}; L.filter(cb=>cb.clientes&&(!cb.hasta||cb.hasta>=fecha)).forEach(cb=>cb.clientes.forEach(x=>{ (_cmbCli[String(x.c)]=_cmbCli[String(x.c)]||[]).push({n:String(cb.nombre||'').replace(/^Combo\s*/i,'').replace(/(^|\s)(Autoservicios?|Almacen(es)?|Almacén|Kioscos?|Tradicional(es)?|AASS|Alm|Auto)(?=\s|$)/gi,' ').replace(/\s{2,}/g,' ').trim(),f:x.f,k:x.n}); })); }
+  return _cmbCli[String(cli)]||[]; }
+function txtCombos(cs){ return '🚫 Ya llevó combo: '+cs.map(x=>x.n+' ('+fdate(x.f)+')').join(' · ')+' — no ofrecer'; }
 function esVisita(fr,pv,fecha){ if(fr!=='Quincenal'&&fr!=='Mensual') return true; if(!pv) return true; fecha=fechaRuta(fecha); const per=fr==='Quincenal'?14:28; const dd=Math.round((new Date(fecha+'T00:00:00Z')-new Date(pv+'T00:00:00Z'))/864e5); return ((dd%per)+per)%per===0; }
 const titulo = s => String(s||'').toLowerCase().replace(/(^|\s)\S/g,m=>m.toUpperCase());
 /* "V. 6 ANGELA ECHEVERRIA" / "V. 24 KAF DANIEL SANCHEZ" / "Vendedor 51 Martin" -> "Angela Echeverria" */
@@ -441,6 +447,7 @@ function render(){
     if(otras){ for(let i=tags.length-1;i>=0;i--) if(tags[i].o===0) tags.splice(i,1); tags.unshift({t:(c.m3>0?'Compra otras líneas, P&G no este mes':'Compra otras líneas, P&G nunca'),c:'t-red',o:-0.5}); }
     else if(!(c.mes>0)) tags.push({t:'No compró en '+mesN,c:'t-red',o:0});
     (window.FOCOS[k(c.c)]||[]).forEach(t=>tags.push(t));
+    { const cs=combosDelCli(c.c,fecha); if(cs.length) tags.push({t:txtCombos(cs),c:'t-red',o:-0.3}); }
     if(c.falta&&c.falta.length) tags.push({t:'Le falta: '+c.falta.slice(0,3).join(', ')+(c.falta.length>3?' +'+(c.falta.length-3):''),c:'t-grey',o:4});
     tags.sort((a,b)=>a.o-b.o);
     const oport = tags.filter(t=>t.o>=0).length;
@@ -923,7 +930,7 @@ function minutoDeOro(v, conTags, fecha){
       ${cliDia!=null?`<div><span>Clientes a sumar</span><b>${cliDia}</b></div>`:''}
     </div>
     ${v.premio?premioDetalle(v,P,faltaObj):(v.premio===null&&v.objetivo?`<div class="oropr" style="padding:8px 10px">💰 <b>Premio -----</b> (a definir): ${faltaObj>0?`te faltan <b>${pesoC(faltaObj)}</b> para tu objetivo (${pesoC(faltaObj/Math.max(1,P.diasRestan))} por día)`:`<b>¡Llegaste a tu objetivo!</b> Seguí sumando.`}</div>`:'')}`)}
-    ${clave.length?Q(2,'¿Qué salgo a buscar?',clave.map(c=>`<div class="oroc"><b>${esc(c.c)} · ${esc(titulo(limpio(c.rs)))}</b><span>${esc(queOfrecer(c))}</span></div>`).join('')):''}
+    ${clave.length?Q(2,'¿Qué salgo a buscar?',clave.map(c=>{ const cs=combosDelCli(c.c,fecha); return `<div class="oroc"><b>${esc(c.c)} · ${esc(titulo(limpio(c.rs)))}</b><span>${esc(queOfrecer(c))}</span>${cs.length?`<span style="color:#c62828;font-weight:700">${esc(txtCombos(cs))}</span>`:''}</div>`; }).join('')):''}
     ${Q(3,'¿Qué productos tengo en foco?',`<div class="orof">${focos.map(f=>`<span class="${f.c?'':'cero'}"><b>${f.n}</b>${f.c?` · ${f.c} cliente${f.c>1?'s':''} ${diaTxt}`:' · sin pendientes '+diaTxt}</span>`).join('')}</div>`)}
     ${Q(4,'¿Con qué herramientas cuento?',`${combos.map(c=>`<div class="oroln">🎁 <b>${esc(c.nombre)}</b>${c.diasParaVencer<=15?` · vence en ${c.diasParaVencer} días`:''}</div>`).join('')}
       ${acciones.map(a=>`<div class="oroln">🏷️ <b>${esc(titulo(a.familia))}</b>: ${esc(a.acciones)}</div>`).join('')}
