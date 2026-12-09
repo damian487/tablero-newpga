@@ -358,6 +358,9 @@ const barH = (p,s,mark,markLbl)=>`<div class="bar"><div class="fill b-${s}" styl
    el 9/12. Avance = b - lo que queda hoy en la lista (cada cliente que compra sale de la lista). */
 const PFP_PLAN={desde:'2026-12-10',hasta:'2026-12-30',v:{"1":{"m":{"a":19,"R":6,"F":15,"P":10},"b":{"a":35,"R":43,"F":49,"P":51}},"2":{"m":{"a":26,"R":6,"F":13,"P":10},"b":{"a":49,"R":43,"F":42,"P":51}},"3":{"m":{"a":28,"R":4,"F":6,"P":5},"b":{"a":52,"R":22,"F":18,"P":25}},"4":{"m":{"a":34,"R":6,"F":13,"P":9},"b":{"a":60,"R":39,"F":38,"P":43}},"5":{"m":{"a":27,"R":6,"F":13,"P":9},"b":{"a":49,"R":37,"F":40,"P":43}},"6":{"m":{"a":26,"R":8,"F":15,"P":11},"b":{"a":52,"R":47,"F":45,"P":54}},"7":{"m":{"a":24,"R":6,"F":11,"P":6},"b":{"a":42,"R":35,"F":33,"P":30}},"8":{"m":{"a":18,"R":2,"F":4,"P":3},"b":{"a":31,"R":13,"F":11,"P":16}},"9":{"m":{"a":27,"R":4,"F":9,"P":6},"b":{"a":46,"R":24,"F":27,"P":28}},"10":{"m":{"a":19,"R":5,"F":10,"P":7},"b":{"a":34,"R":31,"F":29,"P":34}},"24":{"m":{"a":0,"R":8,"F":18,"P":15},"b":{"a":0,"R":47,"F":50,"P":70}},"25":{"m":{"a":0,"R":7,"F":12,"P":14},"b":{"a":0,"R":40,"F":35,"P":63}},"26":{"m":{"a":0,"R":8,"F":18,"P":16},"b":{"a":0,"R":50,"F":51,"P":72}},"27":{"m":{"a":0,"R":5,"F":11,"P":12},"b":{"a":0,"R":30,"F":31,"P":56}}}};
 const PFP_CN={R:'Ropa',F:'Femenino',P:'Pilas'};
+/* valor de venta de cada accion (mediana de una linea en almacenes, nov-26): Downy 350/500 ≈ $8.900, Always ≈ $11.200, Pilas AAA/AA x8 ≈ $5.600 */
+const PFP_VAL={R:8900,F:11200,P:5600}; PFP_VAL.a=PFP_VAL.R+PFP_VAL.F+PFP_VAL.P;
+const PFP_PROD={R:'Downy 350/500',F:'Always',P:'Pilas AAA/AA'};
 function pfpObj(D){ D=D||DATA; return (D.pfpAvance&&D.pfpAvance.obj)||null; }
 /* avance y lo que toca por dia de un vendedor */
 function pfpPlanV(cod,fecha){
@@ -374,8 +377,8 @@ function indexarFocos(D){
   D = D||DATA;
   const I = {}; const add=(c,t)=>{ c=k(c); if(!c) return; (I[c]=I[c]||[]).push(t); };
   { const O=pfpObj(D); if(O){ /* 9/12: objetivos PFP del cierre del trimestre */
-    O.alm.forEach(x=>add(x[0],{t:x[2]?'🎯 PFP: almacén a recuperar (compraba P&G) · pedido de entrada Downy + Always + Pilas':'🎯 PFP: almacén sin P&G · pedido de entrada Downy + Always + Pilas',c:'t-amber',o:0.5}));
-    O.sur.forEach(x=>add(x[0],{t:'🎯 PFP Surtido: le falta '+[...x[2]].map(ch=>PFP_CN[ch]+(x[3].includes(ch)?' (la compraba)':'')).join(', '),c:'t-green',o:1.5})); } }
+    O.alm.forEach(x=>add(x[0],{t:(x[2]?'🎯 Recuperar (compraba P&G)':'🎯 Abrir con P&G')+': pedido de entrada Downy + Always + Pilas ≈ '+pesoC(PFP_VAL.a),c:'t-amber',o:0.5}));
+    O.sur.forEach(x=>add(x[0],{t:'🎯 Sumale '+[...x[2]].map(ch=>PFP_PROD[ch]+(x[3].includes(ch)?' (lo compraba)':'')).join(' · '),c:'t-green',o:1.5})); } }
   const cov = D.cobertura;
   if(cov&&cov.planes) cov.planes.forEach(pl=>(pl.pendientes||[]).forEach(x=>add(x.cliente,{t:pl.id==='pilas'?'Pilas':'Sachets H&S',c:'t-blue',o:3})));
   const ven = D.venus;
@@ -949,8 +952,11 @@ function minutoDeOro(v, conTags, fecha){
       ${cliDia!=null?`<div><span>Clientes a sumar</span><b>${cliDia}</b></div>`:''}
     </div>
     ${(()=>{ const pp=pfpPlanV(v.cod,fecha); if(!pp||!pp.length) return ''; const pend=pp.filter(x=>x.falta);
-      return `<div class="oropr" style="padding:8px 10px;margin-bottom:6px">🎯 <b>PFP de P&G (cierre del trimestre)</b>: ${pend.length?`${esHoy?'hoy':'ese día'} sumá ${pend.map(x=>`<b>${x.dia} ${x.k==='a'?'almacén'+(x.dia>1?'es':'')+' nuevo'+(x.dia>1?'s':''):'en '+x.n}</b>`).join(' · ')}`:'<b>¡cumpliste todo tu plan!</b>'}
-        <div class="note" style="margin:3px 0 0">Llevás desde el 10/12: ${pp.map(x=>`${x.n} ${x.av}/${x.m}${x.falta?'':' ✓'}`).join(' · ')}. Los clientes marcados con 🎯 en tu ruta son los que suman.</div></div>`; })()}
+      const val=pend.reduce((t,x)=>t+x.dia*PFP_VAL[x.k],0), alm=pend.find(x=>x.k==='a'), sur=pend.filter(x=>x.k!=='a');
+      const txt=[alm?`abrí <b>${alm.dia} almacén${alm.dia>1?'es':''}</b> con el pedido de entrada (Downy + Always + Pilas ≈ ${pesoC(PFP_VAL.a)} c/u)`:'',
+                 sur.length?`sumá ${sur.map(x=>`<b>${PFP_PROD[x.k]}</b> en ${x.dia} cliente${x.dia>1?'s':''}`).join(', ')}`:''].filter(Boolean).join(' y ');
+      return `<div class="oropr" style="padding:8px 10px;margin-bottom:6px">🎯 <b>Clientes que suman ${esHoy?'hoy':'ese día'}</b>: ${pend.length?`${txt}. Son ≈ <b>${pesoC(val)}</b> de venta${metaV?` (${Math.round(100*val/metaV)}% de tu meta ${esHoy?'de hoy':'del día'})`:''}.`:'<b>¡ya cumpliste tu plan de diciembre!</b>'}
+        <div class="note" style="margin:3px 0 0">Llevás desde el 10/12: ${pp.map(x=>`${x.k==='a'?'almacenes nuevos':PFP_PROD[x.k]} ${x.av}/${x.m}${x.falta?'':' ✓'}`).join(' · ')}. En tu ruta están marcados con 🎯.</div></div>`; })()}
     ${v.premio?premioDetalle(v,P,faltaObj):(v.premio===null&&v.objetivo?`<div class="oropr" style="padding:8px 10px">💰 <b>Premio -----</b> (a definir): ${faltaObj>0?`te faltan <b>${pesoC(faltaObj)}</b> para tu objetivo (${pesoC(faltaObj/Math.max(1,P.diasRestan))} por día)`:`<b>¡Llegaste a tu objetivo!</b> Seguí sumando.`}</div>`:'')}`)}
     ${clave.length?Q(2,'¿Qué salgo a buscar?',clave.map(c=>{ const cs=combosDelCli(c.c,fecha); return `<div class="oroc"><b>${esc(c.c)} · ${esc(titulo(limpio(c.rs)))}</b><span>${esc(queOfrecer(c))}</span>${cs.length?`<span style="color:#c62828;font-weight:700">${esc(txtCombos(cs))}</span>`:''}</div>`; }).join('')):''}
     ${Q(3,'¿Qué productos tengo en foco?',`<div class="orof">${focos.map(f=>`<span class="${f.c?'':'cero'}"><b>${f.n}</b>${f.c?` · ${f.c} cliente${f.c>1?'s':''} ${diaTxt}`:' · sin pendientes '+diaTxt}</span>`).join('')}</div>`)}
