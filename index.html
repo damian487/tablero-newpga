@@ -2268,6 +2268,15 @@ function enJuego(vends){
           <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEqF)}</b> de <b>${metaEq}</b>. Diciembre es el mes para hacer la base: en enero baja la actividad.</div></div>
         </div>
       ${barH(pF, pF>=0.5?'good':pF>=0.25?'warn':'bad', 0.5, '')}
+      ${(()=>{ /* 9/12 (Damian): objetivo por vendedor de Conquista Filos = CONQ_META (Plan Conquista Filos dic-ene, 1/12). Tiendas distintas con combo filos. */
+        const porV={}; let hayCli=false;
+        fil.forEach(x=>{ if(Array.isArray(x.clientes)){ hayCli=true; x.clientes.forEach(c=>{ (porV[String(c.v)]=porV[String(c.v)]||new Set()).add(String(c.c)); }); } });
+        const lleva=cod=>hayCli?((porV[String(cod)]||new Set()).size):fil.reduce((s,x)=>s+(((x.porVendedor||[]).find(y=>String(y.cod)===String(cod))||{}).acumCli||0),0);
+        const ls=vends.filter(v=>CONQ_META[v.cod]).map(v=>({v,m:CONQ_META[v.cod],l:lleva(v.cod)})).sort((a,b)=>a.l/a.m-b.l/b.m);
+        if(!ls.length) return '';
+        return `<table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Al 31/12</th><th class="n">Objetivo dic-ene</th><th class="n">Faltan</th></tr></thead><tbody>${ls.map(x=>{ const m12=Math.ceil(x.m/2), f=Math.max(0,x.m-x.l), cl=x.l>=x.m?'c-good':x.l>=m12?'':'c-bad';
+          return `<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${cl}"><b>${x.l}</b></td><td class="n">${m12}</td><td class="n">${x.m}</td><td class="n">${f||'✅'}</td></tr>`; }).join('')}</tbody></table>
+        <div class="note" style="margin-top:3px">Tiendas distintas con combo UG2+Venus o PB3+Venus. Al 31/12 = la mitad del objetivo, para hacer la base en diciembre (en enero baja la actividad).</div>`; })()}
       <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;margin-top:4px;border-top:1px solid var(--line,#e6e9ef)">
         <div><b>${ixSO>=110?'✅':'🎯'} Sell Out Afeitado y Cuidado de la Barba</b> (toda la categoría)
           <div class="note" style="margin:1px 0 0">${mesN} lleva <b>${f2(soMes)} MSU</b> · al ritmo actual cierra en <b>${f2(soProy)}</b>${espSO<0.25?' <i>(primeros días: proyección poco firme)</i>':''} · meta Ix 110 = <b>${f2(META_SO)} MSU/mes</b></div></div>
