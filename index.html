@@ -2193,9 +2193,9 @@ function renderFichaEq(){
   document.getElementById('fback').onclick = ()=>{ S.volverA=(S.modo==='fic'?S.ficha:null); S.modo='sup'; render(); };
 }
 
-/* 9/12 (Damian: "meta real como para tomar"): por vendedor = promedio sep-oct-nov de clientes con compra New PGA (base SQL), redondeado
-   para arriba. Juan 432 + Lucy 246 = 678 + ~30 de deposito/mayoristas = ~708 -> llega a 700 repitiendo el promedio de los ultimos 3 meses. */
-const COB_META_V = {'1':64,'2':60,'3':30,'4':40,'5':53,'6':50,'7':39,'8':20,'9':32,'10':44,'24':59,'25':65,'26':69,'27':53};
+/* 9/12 (Damian: "meta real como para tomar"): por vendedor = promedio de sep y nov (los meses en que la empresa paso los 700;
+   oct no llego) de clientes con compra New PGA (base SQL), redondeado para arriba. Juan 465 + Lucy 260 = 725 + ~30 deposito/mayoristas. */
+const COB_META_V = {'1':66,'2':63,'3':31,'4':42,'5':62,'6':51,'7':44,'8':21,'9':34,'10':51,'24':60,'25':70,'26':73,'27':57};
 const COB_META_EQ = {Juan:[1,2,3,4,5,6,7,8,9,10].reduce((s,c)=>s+COB_META_V[c],0), Lucy:[24,25,26,27].reduce((s,c)=>s+COB_META_V[c],0)}; /* Plan Cobertura diciembre: objetivo de clientes con compra New PGA por equipo (9/12) */
 function enJuego(vends){
   const conPFP = !!(DATA.pfp&&DATA.pfp.sellIn); /* DATA.pfp solo llega con la clave PFP */
@@ -2237,7 +2237,7 @@ function enJuego(vends){
     <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
       <div><b>${cobReal>=cobMeta?'✅':'🎯'} ${AR.format(cobReal)} de ${cobMeta} clientes</b> con compra New PGA en ${mesN.toLowerCase()} · faltan <b>${AR.format(Math.max(0,cobMeta-cobReal))}</b>
         <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEq)} clientes de ${metaCobEq}</b> · faltan <b>${AR.format(Math.max(0,metaCobEq-cliEq))}</b>. Filos, pilas y sachets cuentan solo con ½ cartel o más.</div>
-        <div class="note" style="margin:1px 0 0">Objetivo = lo que hizo cada vendedor en promedio en sep-oct-nov. Si cada uno repite su promedio, la empresa llega a 700.</div></div>
+        <div class="note" style="margin:1px 0 0">Objetivo = lo que hizo cada vendedor en promedio en septiembre y noviembre, los meses en que la empresa pasó los 700.</div></div>
       <div style="text-align:right;white-space:nowrap"><b>0,5%</b><div class="note" style="margin:1px 0 0">de lo comprado en ${mesN.toLowerCase()}</div></div></div>
     ${barH(pCob, pCob>=1?'good':pCob>=((P.diasMes-P.diasRestan)/P.diasMes)?'warn':'bad', (P.diasMes-P.diasRestan)/P.diasMes, '')}
     ${(()=>{ const rest=Math.max(1,P.diasRestan||1), esp=P.diasMes?(P.diasMes-P.diasRestan)/P.diasMes:0;
