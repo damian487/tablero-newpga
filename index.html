@@ -373,7 +373,7 @@ const PFP_CN={R:'Ropa',F:'Femenino',P:'Pilas'};
 const PFP_VAL={R:8900,F:11200,P:5600}; PFP_VAL.u=PFP_VAL.R+PFP_VAL.F+PFP_VAL.P;
 /* 10/12 (Damian): en almacenes el pedido de entrada es FILOS (lo que mas compra el canal: Venus cartel 141 clientes, PB2 134, PB3 85 en 3 meses);
    combo PB2 o PB3 + Venus (1/2 cartel) ~ $22.000. Suma a Almacenes PFP, Conquista Filos, Plan 700 y Mix Afeitado. Downy/Always/Pilas quedan para autoservicios. */
-PFP_VAL.a=22000; const ENTRADA_ALM='combo filos PB2 o PB3 + Venus (½ cartel)';
+PFP_VAL.a=22000; const ENTRADA_ALM='combo filos PB2 o PB3 + Venus (½ cartel) y lo que puedas sumar de Downy, Always o Pilas';
 const PFP_PROD={R:'Downy 350/500',F:'Always',P:'Pilas AAA/AA'};
 function pfpObj(D){ D=D||DATA; return (D.pfpAvance&&D.pfpAvance.obj)||null; }
 function habDesde(f,hasta){ let n=0; for(let d=f; d<=hasta; d=sumaDia(d,1)){ const w=new Date(d+'T12:00:00Z').getUTCDay(); if(SABADOS_HAB.includes(d)||(w!==0&&w!==6&&!FERIADOS_SRV.includes(d))) n++; } return Math.max(1,n); }
@@ -398,7 +398,9 @@ function pfpPlanV(cod,fecha){
 
 /* ---------- índices de oportunidades por cliente (de los distintos focos) ---------- */
 function indexarFocos(D){
+  /* 10/12 (Damian): no empujar pañales (Pampers sin combo desde el 30/11): se saca 'Pañales' de "Le falta" */
   D = D||DATA;
+  ((D&&D.planDia&&D.planDia.clientes)||[]).forEach(c=>{ if(c.falta) c.falta=c.falta.filter(x=>x!=='Pañales'); });
   const I = {}; const add=(c,t)=>{ c=k(c); if(!c) return; (I[c]=I[c]||[]).push(t); };
   { const O=pfpObj(D); if(O){ /* 9/12: objetivos PFP del cierre del trimestre */
     (O.au||[]).forEach(x=>add(x[0],{t:(x[2]?'🎯 Recuperar autoservicio (compraba P&G)':'🎯 Abrir autoservicio con P&G')+': pedido de entrada Downy + Always + Pilas ≈ '+pesoC(PFP_VAL.u),c:'t-amber',o:0.5}));
