@@ -295,6 +295,16 @@ window.addEventListener('online', compReintentar);
 setInterval(()=>{ if(Object.keys(COMP_COLA).length) compReintentar(); }, 120000);
 /* 25/11: Faro 360 intercepta /api/compromiso y lo guarda en Faro (no llega al Worker): avisar al supervisor */
 function compFallaNota(f){ if(COMP_FARO[f]==='ok') return `<div class="note" style="margin-top:6px">Incluye los compromisos cargados desde Faro 360.</div>`; if(typeof COMP[f]!=='object') return ''; return `<div class="note" style="margin-top:8px;background:#fff6dc;border-radius:9px;padding:7px 9px">ℹ️ Los compromisos que los vendedores cargan desde <b>Faro 360</b> quedan guardados en Faro y ahora no se pudieron leer. Para esos, el dato válido es el reporte de Faro. "Sin registro" acá no significa que no lo haya cargado.</div>`; }
+/* 9/12 (Damian): por vendedor, dias habiles del mes (hasta ayer) en que no abrio la App ni cargo compromiso (Faro 360 + KV) */
+let ACC=null;
+function accCargar(){ if(ACC) return; ACC='cargando';
+  fetch(WORKER_URL.replace(/\/api\/(data|vendedor)$/,'/api/accesos')+'?dias=31',{headers:pwHeaders(compPw())}).then(r=>r.ok?r.json():null).catch(()=>null)
+    .then(j=>{ ACC=j&&j.ok?j:{err:1}; reRender(); }); }
+function accHabiles(){ const h=hoyStr(), out=[]; for(let d=h.slice(0,8)+'01'; d<h; d=sumaDia(d,1)){ const w=new Date(d+'T12:00:00Z').getUTCDay(); if(SABADOS_HAB.includes(d)||(w!==0&&w!==6&&!FERIADOS_SRV.includes(d))) out.push(d); } return out; }
+function accVend(cod){ if(!ACC||ACC==='cargando'||ACC.err||ACC.faro!=='ok') return null; const o=(ACC.v||{})[String(cod)]||{acc:{},comp:[]}, hs=accHabiles();
+  const sin=hs.filter(d=>!(o.acc[d]>0)&&!o.comp.includes(d)), sinAp=hs.filter(d=>!(o.acc[d]>0)), sinCp=hs.filter(d=>!o.comp.includes(d));
+  return {hs, sin, sinAp, sinCp}; }
+function accTxt(a){ return a? `${a.sin.length?'🔴':'🟢'} <b>${a.sin.length}</b> día${a.sin.length===1?'':'s'} sin abrir la App ni compromiso (de ${a.hs.length} hábiles del mes)${a.sin.length?': '+a.sin.map(d=>fdate(d).slice(0,5)).join(', '):''} · sin abrir: ${a.sinAp.length} · sin compromiso: ${a.sinCp.length}` : ''; }
 function compDe(cod, f){ const m=COMP[f]; return m&&typeof m==='object'? m[cod]||null : null; }
 function hoyStr(){ const n=new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'); }
 /* 20/11 (pedido de los vendedores): despues del cierre del dia el tablero ya planifica el proximo dia habil,
@@ -1932,7 +1942,7 @@ function cierreVend(v, f, SN){
   return {ruta, clave, focos, nuevos, compraronHoy, canasta};
 }
 function cierreSeccion(vends, fC){
-  snapCargar(fC); compCargar(fC);
+  snapCargar(fC); compCargar(fC); accCargar();
   const SN=SNAP[fC], I=DATA.intradia||{}, RD=(DATA.reporteDiario||{})[fC]||{};
   const ventaV=cod=>{ const x=(I.fecha===fC?(I.porVendedor||[]):(RD.porVendedor||[])).find(y=>String(y.cod)===String(cod)); return x?{venta:x.venta||0,ccc:x.ccc||0}:{venta:0,ccc:0}; };
   const conSnap=SN&&typeof SN==='object';
@@ -1947,7 +1957,8 @@ function cierreSeccion(vends, fC){
   const ok=(l,c)=>c>0?(l>=c?'c-good':l>=c*0.7?'c-warn':'c-bad'):'';
   const vRow=r=>{ const {v,x,vv,cp}=r, nL=(x.nuevos||[]).length;
     const cumplio=cp?((vv.ccc>=(+cp.ped||0))&&(nL>=(+cp.cli||0))):null;
-    return `<details class="card" style="margin-top:8px"><summary><span>${cp?(cumplio?'✅':'🟠'):'⚪'} <b>${esc(nombreV(v.nombre))}</b></span><span class="sm">${cp?`${vv.ccc}/${cp.ped} ped · ${nL}/${cp.cli} nuevos`:'sin registro'}</span></summary><div class="in">
+    return `<details class="card" style="margin-top:8px"><summary><span>${cp?(cumplio?'✅':'🟠'):'⚪'} <b>${esc(nombreV(v.nombre))}</b></span><span class="sm">${cp?`${vv.ccc}/${cp.ped} ped · ${nL}/${cp.cli} nuevos`:'sin registro'}${(()=>{ const a=accVend(v.cod); return a&&a.sin.length?` · <span class="c-bad">${a.sin.length}d sin App</span>`:''; })()}</span></summary><div class="in">
+      ${(()=>{ const a=accVend(v.cod); return a?`<div class="note" style="margin:0 0 6px;border-radius:9px;padding:7px 9px;background:${a.sin.length?'#fdecea':'#eaf6ec'}">${accTxt(a)}</div>`:''; })()}
       <div class="note" style="margin:0 0 6px">${cp?`🤝 Comprometió (${esc(cp.hora)}): <b>${cp.ped} pedidos</b> y <b>${cp.cli} clientes nuevos</b>${cp.meta?` · meta ${pesoC(cp.meta)}`:''}`:'⚪ Sin compromiso registrado en el servidor para este día.'}</div>
       <table><thead><tr><th></th><th class="n">${cp?'Comprometido':''}</th><th class="n">Logrado</th></tr></thead><tbody>
         <tr><td>Venta</td><td class="n">${cp&&cp.meta?pesoC(cp.meta):''}</td><td class="n ${cp&&cp.meta?ok(vv.venta,cp.meta):''}"><b>${pesoC(vv.venta)}</b></td></tr>
@@ -1973,6 +1984,9 @@ function cierreSeccion(vends, fC){
         <div class="lab" style="margin-top:10px">Focos del día</div><div class="note" style="margin:2px 0 0">${fT.map(fo=>`<b>${fo.n}</b>: ${fo.tr} de ${fo.cs}`).join(' · ')}</div>`
         :(SN==='cargando'?'<div class="note" style="margin-top:10px">Buscando el plan con el que arrancó el día…</div>':'<div class="note" style="margin-top:10px">El detalle de clientes a buscar, focos y clientes nuevos arranca desde el jueves 26/11 (necesita la foto del plan del día anterior).</div>')}
       <div class="note" style="margin-top:10px">✅ cumplió su compromiso · 🟠 no llegó · ⚪ sin registro. Tocá cada vendedor para ver el detalle.</div>${compFallaNota(fC)}
+      ${(()=>{ if(ACC==='cargando'||!ACC) return '<div class="note" style="margin-top:8px">Buscando aperturas de la App…</div>'; if(ACC.err||ACC.faro!=='ok') return '<div class="note" style="margin-top:8px">No se pudieron leer las aperturas de la App desde Faro 360.</div>';
+        const ls=vends.map(v=>({v,a:accVend(v.cod)})).filter(x=>x.a).sort((x,y)=>y.a.sin.length-x.a.sin.length);
+        return `<div class="lab" style="margin-top:12px">📱 Días sin abrir la App ni compromiso (mes, hasta ayer)</div><table><thead><tr><th>Vendedor</th><th class="n">Sin App ni comp.</th><th class="n">Sin abrir</th><th class="n">Sin comp.</th></tr></thead><tbody>${ls.map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${x.a.sin.length?'c-bad':'c-good'}"><b>${x.a.sin.length}</b></td><td class="n">${x.a.sinAp.length}</td><td class="n">${x.a.sinCp.length}</td></tr>`).join('')}</tbody></table><div class="note" style="margin-top:4px">De ${accHabiles().length} días hábiles del mes. Fuente: Faro 360 (aperturas y compromisos).</div>`; })()}
     </div>
     ${rows.map(vRow).join('')}`;
 }
