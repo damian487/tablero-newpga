@@ -370,7 +370,10 @@ const barH = (p,s,mark,markLbl)=>`<div class="bar"><div class="fill b-${s}" styl
 const PFP_PLAN={"desde":"2026-12-10","hasta":"2026-12-30","v":{"1":{"m":{"a":19,"R":6,"F":15,"P":10,"u":3},"b":{"a":35,"R":43,"F":49,"P":51,"u":30}},"2":{"m":{"a":26,"R":6,"F":13,"P":10,"u":3},"b":{"a":49,"R":43,"F":42,"P":51,"u":30}},"3":{"m":{"a":28,"R":4,"F":6,"P":5,"u":4},"b":{"a":52,"R":22,"F":18,"P":25,"u":39}},"4":{"m":{"a":34,"R":6,"F":13,"P":9,"u":4},"b":{"a":60,"R":39,"F":38,"P":43,"u":44}},"5":{"m":{"a":27,"R":6,"F":13,"P":9,"u":4},"b":{"a":49,"R":37,"F":40,"P":43,"u":43}},"6":{"m":{"a":26,"R":8,"F":15,"P":11,"u":4},"b":{"a":52,"R":47,"F":45,"P":54,"u":46}},"7":{"m":{"a":24,"R":6,"F":11,"P":6,"u":3},"b":{"a":42,"R":35,"F":33,"P":30,"u":35}},"8":{"m":{"a":18,"R":2,"F":4,"P":3,"u":4},"b":{"a":31,"R":13,"F":11,"P":16,"u":43}},"9":{"m":{"a":27,"R":4,"F":9,"P":6,"u":5},"b":{"a":46,"R":24,"F":27,"P":28,"u":52}},"10":{"m":{"a":19,"R":5,"F":10,"P":7,"u":4},"b":{"a":34,"R":31,"F":29,"P":34,"u":49}},"24":{"m":{"a":0,"R":8,"F":18,"P":15,"u":1},"b":{"a":0,"R":47,"F":50,"P":70,"u":9}},"25":{"m":{"a":0,"R":7,"F":12,"P":14,"u":1},"b":{"a":0,"R":40,"F":35,"P":63,"u":11}},"26":{"m":{"a":0,"R":8,"F":18,"P":16,"u":1},"b":{"a":0,"R":50,"F":51,"P":72,"u":2}},"27":{"m":{"a":0,"R":5,"F":11,"P":12,"u":2},"b":{"a":0,"R":30,"F":31,"P":56,"u":18}}}};
 const PFP_CN={R:'Ropa',F:'Femenino',P:'Pilas'};
 /* valor de venta de cada accion (mediana de una linea en almacenes, nov-26): Downy 350/500 ≈ $8.900, Always ≈ $11.200, Pilas AAA/AA x8 ≈ $5.600 */
-const PFP_VAL={R:8900,F:11200,P:5600}; PFP_VAL.a=PFP_VAL.u=PFP_VAL.R+PFP_VAL.F+PFP_VAL.P;
+const PFP_VAL={R:8900,F:11200,P:5600}; PFP_VAL.u=PFP_VAL.R+PFP_VAL.F+PFP_VAL.P;
+/* 10/12 (Damian): en almacenes el pedido de entrada es FILOS (lo que mas compra el canal: Venus cartel 141 clientes, PB2 134, PB3 85 en 3 meses);
+   combo PB2 o PB3 + Venus (1/2 cartel) ~ $22.000. Suma a Almacenes PFP, Conquista Filos, Plan 700 y Mix Afeitado. Downy/Always/Pilas quedan para autoservicios. */
+PFP_VAL.a=22000; const ENTRADA_ALM='combo filos PB2 o PB3 + Venus (½ cartel)';
 const PFP_PROD={R:'Downy 350/500',F:'Always',P:'Pilas AAA/AA'};
 function pfpObj(D){ D=D||DATA; return (D.pfpAvance&&D.pfpAvance.obj)||null; }
 function habDesde(f,hasta){ let n=0; for(let d=f; d<=hasta; d=sumaDia(d,1)){ const w=new Date(d+'T12:00:00Z').getUTCDay(); if(SABADOS_HAB.includes(d)||(w!==0&&w!==6&&!FERIADOS_SRV.includes(d))) n++; } return Math.max(1,n); }
@@ -399,7 +402,7 @@ function indexarFocos(D){
   const I = {}; const add=(c,t)=>{ c=k(c); if(!c) return; (I[c]=I[c]||[]).push(t); };
   { const O=pfpObj(D); if(O){ /* 9/12: objetivos PFP del cierre del trimestre */
     (O.au||[]).forEach(x=>add(x[0],{t:(x[2]?'🎯 Recuperar autoservicio (compraba P&G)':'🎯 Abrir autoservicio con P&G')+': pedido de entrada Downy + Always + Pilas ≈ '+pesoC(PFP_VAL.u),c:'t-amber',o:0.5}));
-    O.alm.forEach(x=>add(x[0],{t:(x[2]?'🎯 Recuperar (compraba P&G)':'🎯 Abrir con P&G')+': pedido de entrada Downy + Always + Pilas ≈ '+pesoC(PFP_VAL.a),c:'t-amber',o:0.5}));
+    O.alm.forEach(x=>add(x[0],{t:(x[2]?'🎯 Recuperar (compraba P&G)':'🎯 Abrir con P&G')+': entrar con '+ENTRADA_ALM+' ≈ '+pesoC(PFP_VAL.a),c:'t-amber',o:0.5}));
     O.sur.forEach(x=>add(x[0],{t:'🎯 Sumale '+[...x[2]].map(ch=>PFP_PROD[ch]+(x[3].includes(ch)?' (lo compraba)':'')).join(' · '),c:'t-green',o:1.5})); } }
   const cov = D.cobertura;
   if(cov&&cov.planes) cov.planes.forEach(pl=>(pl.pendientes||[]).forEach(x=>add(x.cliente,{t:pl.id==='pilas'?'Pilas':'Sachets H&S',c:'t-blue',o:3})));
@@ -989,8 +992,9 @@ function minutoDeOro(v, conTags, fecha){
     </div>
     ${(()=>{ const pp=pfpPlanV(v.cod,fecha); if(!pp||!pp.length) return ''; const pend=pp.filter(x=>x.falta);
       const val=pend.reduce((t,x)=>t+x.dia*PFP_VAL[x.k],0), alm=pend.find(x=>x.k==='a'), aut=pend.find(x=>x.k==='u'), sur=pend.filter(x=>x.k!=='a'&&x.k!=='u');
-      const ab=[alm?`${alm.dia} Almacén${alm.dia>1?'es':''}`:'',aut?`${aut.dia} Autoservicio${aut.dia>1?'s':''}`:''].filter(Boolean).join(' y ');
-      const txt=[ab?`Sumá <b>${ab}</b> con el pedido de entrada (Downy + Always + Pilas ≈ ${pesoC(PFP_VAL.a)} c/u)`:'',
+      const abA=alm?`<b>${alm.dia} Almacén${alm.dia>1?'es':''}</b> con ${ENTRADA_ALM} (≈ ${pesoC(PFP_VAL.a)} c/u)`:'', abU=aut?`<b>${aut.dia} Autoservicio${aut.dia>1?'s':''}</b> con Downy + Always + Pilas (≈ ${pesoC(PFP_VAL.u)} c/u)`:'';
+      const ab=[abA,abU].filter(Boolean).join(' y ');
+      const txt=[ab?`Sumá ${ab}`:'',
                  sur.length?`${ab?'agregá':'Sumá'} ${sur.map(x=>`<b>${PFP_PROD[x.k]}</b> en ${x.dia} cliente${x.dia>1?'s':''}`).join(', ')}`:''].filter(Boolean).join(' y ');
       return `<div class="oropr" style="padding:8px 10px;margin-bottom:6px">🎯 <b>Clientes que Suman!!!</b>: ${pend.length?`${txt}. Son ≈ <b>${pesoC(val)}</b> de venta${metaV?` (${Math.round(100*val/metaV)}% de tu meta ${esHoy?'de hoy':'del día'})`:''}.`:'<b>¡ya cumpliste tu plan de diciembre!</b>'}
         <div class="note" style="margin:3px 0 0">Llevás desde el 10/12: ${pp.map(x=>`${x.k==='a'?'almacenes nuevos':x.k==='u'?'autoservicios nuevos':PFP_PROD[x.k]} ${x.av}/${x.m}${x.falta?'':' ✓'}`).join(' · ')}. En tu ruta están marcados con 🎯.</div></div>`; })()}
