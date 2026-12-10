@@ -2200,6 +2200,40 @@ function renderFichaEq(){
 /* 9/12 (Damian: "meta real como para tomar"): por vendedor = promedio de sep y nov (los meses en que la empresa paso los 700;
    oct no llego) de clientes con compra New PGA (base SQL), redondeado para arriba. Juan 465 + Lucy 260 = 725 + ~30 deposito/mayoristas. */
 const COB_META_V = {'1':66,'2':63,'3':31,'4':42,'5':62,'6':51,'7':44,'8':21,'9':34,'10':51,'24':60,'25':70,'26':73,'27':57};
+/* 10/12 (Damian): "1 · Cierre del PFP Oct-Dic" para el supervisor, SIN montos y sin pedir clave: A) Sell Out MSU,
+   B) Cobertura por canal, C) Mix de productos. Como vamos (P&G oficial + tablero, pfpConOficial) y como cerramos
+   (MSU: al ritmo de diciembre; clientes: al ritmo del trimestre). */
+function pfpResumenSup(){
+  const A=pfpConOficial(DATA.pfpAvance||DATA.pfp); if(!A||!(A.sellOut||A.canales)) return '';
+  const P=DATA.planDia, RUBN={'AFEITADO Y CUIDADO DE LA BARBA':'Afeitado','CUIDADO DEL CABELLO':'Cabello','CUIDADO FEMENINO':'Femenino','PILAS Y BATERIAS':'Pilas','CUIDADO DE LA ROPA':'Ropa','CUIDADO ORAL':'Oral','CUIDADO DEL BEBE':'Bebé','DESODORANTES':'Desodorantes'};
+  const nc=c=>RUBN[c]||titulo(c), f1=n=>n.toLocaleString('es-AR',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const dT=Math.max(1,A.diasTot||64), dR=Math.max(1,A.diasRestan||1), esp=Math.min(1,Math.max(0.05,(dT-dR)/dT));
+  const proyC=r=>Math.round(r/esp);
+  /* A) Sell Out: total MSU. Proyeccion = oficial + ritmo de diciembre (tablero) x dias que quedan, escalado oficial/tablero */
+  const so=A.sellOut||[], soReal=so.reduce((s,c)=>s+(c.realMSU||0),0), soObj=so.reduce((s,c)=>s+(c.objetivoMSU||0),0);
+  const soTab=((DATA.pfpAvance||DATA.pfp||{}).sellOut||[]).reduce((s,c)=>s+(c.realMSU||0),0)||soReal;
+  const dicMSU=(((DATA.msu||{}).porRubroMes)||[]).filter(x=>x.mes===P.mes).reduce((s,x)=>s+(x.msu||0),0);
+  const dm=Math.max(1,(P.diasMes||22)-(P.diasRestan||0));
+  const soProy=soReal+(dicMSU/dm)*(P.diasRestan||0)*(soReal/soTab);
+  const so90=so.filter(c=>c.pctAlcance>=90);
+  /* B) Canales con peso */
+  const can=(A.canales||[]).filter(c=>c.peso>0);
+  /* C) Surtido: categorias en objetivo hoy y al cierre */
+  const su=(A.surtido||[]), suOk=su.filter(c=>c.alcanzado).length, suProyOk=su.filter(c=>c.alcanzado||proyC(c.real)>=c.objetivo);
+  const cerca=su.filter(c=>!c.alcanzado).sort((a,b)=>(a.objetivo-a.real)-(b.objetivo-b.real));
+  const necesita=suOk<4?4:suOk<6?6:suOk<7?7:null;
+  const ic=ok=>ok?'✅':'🎯';
+  const linea=(tit,hoy,cierre,ok)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
+      <div><b>${tit}</b><div class="note" style="margin:1px 0 0">${hoy}</div></div>
+      <div style="text-align:right;white-space:nowrap;max-width:44%"><div class="note" style="margin:0">al cierre</div><b class="${ok?'c-good':'c-bad'}">${cierre}</b></div></div>`;
+  const canTxt=can.map(c=>`${c.canal} <b>${AR.format(c.real)} de ${AR.format(c.objetivo)}</b>${c.alcanzado?' ✅':' · faltan '+AR.format(c.objetivo-c.real)}`).join(' · ');
+  const canCierre=can.map(c=>{ const pr=c.alcanzado?c.real:proyC(c.real); return `${c.canal} ${pr>=c.objetivo?'✅':'≈'+AR.format(pr)}`; }).join('<br>');
+  return `<div style="margin-top:8px;font-weight:700">1 · Cierre del PFP Oct-Dic <span class="note" style="font-weight:400">(cierra el 31/12 · quedan ${dR} días)</span></div>
+    ${linea(`${ic(so90.length)} A · Objetivo Sell Out (MSU)`, `Llevamos <b>${f1(soReal)} de ${f1(soObj)} MSU</b> (${Math.round(soReal/soObj*100)}%). Cada categoría cobra si llega al 90%: ${so90.length?'en 90%+: '+so90.map(c=>nc(c.categoria)).join(', '):'ninguna está cerca'}.`, `≈ ${f1(soProy)} MSU (${Math.round(soProy/soObj*100)}%)`, soProy>=soObj*0.9)}
+    ${linea(`${ic(can.every(c=>c.alcanzado))} B · Cobertura por canal`, `${canTxt}. Clientes únicos del trimestre.`, canCierre, can.every(c=>c.alcanzado||proyC(c.real)>=c.objetivo))}
+    ${linea(`${ic(suOk>=4)} C · Mix de productos (Surtido)`, `<b>${suOk} de 8</b> categorías en objetivo${suOk?' ('+su.filter(c=>c.alcanzado).map(c=>nc(c.categoria)).join(', ')+')':''}. Cobra desde 4.${necesita?` Las más cerca: ${cerca.slice(0,3).map(c=>`${nc(c.categoria)} faltan ${AR.format(c.objetivo-c.real)}`).join(', ')}.`:''}`, `≈ ${suProyOk.length} de 8`, suProyOk.length>=4)}
+    <div class="note" style="margin-top:3px">P&G al ${fdate((A.oficial||{}).fecha||'')} + lo que sumó el tablero. Al cierre = si seguimos al ritmo actual (MSU: el de diciembre; clientes: el del trimestre). Lo que falta se trabaja con <b>Clientes que Suman</b> en el Minuto de oro.</div>`;
+}
 const COB_META_EQ = {Juan:[1,2,3,4,5,6,7,8,9,10].reduce((s,c)=>s+COB_META_V[c],0), Lucy:[24,25,26,27].reduce((s,c)=>s+COB_META_V[c],0)}; /* Plan Cobertura diciembre: objetivo de clientes con compra New PGA por equipo (9/12) */
 function enJuego(vends){
   const conPFP = !!(DATA.pfp&&DATA.pfp.sellIn); /* DATA.pfp solo llega con la clave PFP */
@@ -2228,15 +2262,7 @@ function enJuego(vends){
   const pCob = Math.min(1,cobReal/cobMeta);
   return `<div class="card" style="border:2px solid #e8a317">
     <div class="row"><div class="lab">💰 Qué está en juego · ${mesN}</div><div class="faltan">retornos de P&G</div></div>
-    ${conPFP ? `
-    <div class="note" style="margin-top:2px">P&G devuelve un % de lo que le compramos si llegamos a estos resultados.</div>
-    <div style="margin-top:8px;font-weight:700">1 · Cierre del PFP Oct-Dic <span class="note" style="font-weight:400">(cierra el ${fdate(F.vigenciaHasta)}${F.diasRestanTrim!=null?' · quedan '+F.diasRestanTrim+' días':''})</span></div>
-    ${fila(al.real>=al.objetivo,'Almacenes',`${AR.format(al.real)} de ${AR.format(al.objetivo)} clientes únicos · ${al.real>=al.objetivo?'logrado':'faltan <b>'+AR.format(falta(al))+'</b>'}`,'0,7%')}
-    ${fila(aa.real>=aa.objetivo,'Autoservicios',`${AR.format(aa.real)} de ${AR.format(aa.objetivo)} clientes únicos · ${aa.real>=aa.objetivo?'logrado':'faltan <b>'+AR.format(falta(aa))+'</b>'}`,'0,3%')}
-    ${fila(surPct>0 && !surNext,'Surtido (Mix)',`${surOk} de 8 categorías en objetivo${surNext?' · faltan <b>'+(surNext-surOk)+'</b> para llegar a '+surNext:''}${(F.surtidoCandidatas||[]).length?' (las más cerca: '+F.surtidoCandidatas.map(s=>nomCat(s.categoria)+' faltan '+AR.format(s.faltanClientes)).join(', ')+')':''}`, String(+((surNext?nextPct:surPct)*100).toFixed(2)).replace('.',',')+'%')}
-    ${fila(soOk.length>0,'Sell Out por categoría',`${soOk.length?'En 90%+: '+soOk.map(s=>nomCat(s.categoria)+' '+Math.round(s.pctAlcance)+'%').join(', ')+'. ':''}${soCerca.length?'Más cerca: '+soCerca.map(s=>nomCat(s.categoria)+' '+Math.round(s.pctAlcance)+'%').join(', ')+'.':'Ninguna categoría cerca del 90%.'} Cada categoría que llega paga sola (90% = 70%).`,'2%')}
-` : `<div style="margin-top:8px;font-weight:700">1 · Cierre del PFP Oct-Dic</div>
-    <div class="note">El detalle de lo que está en juego en el PFP (Almacenes, Autoservicios, Surtido y Sell Out) se ve entrando con la clave PFP (Gerencia → 💰 PFP y MSU).</div>`}
+    ${pfpResumenSup()}
     <div style="margin-top:10px;font-weight:700">2 · Plan Cobertura Diciembre <span class="note" style="font-weight:400">(solo diciembre: 1/12 al 31/12)</span></div>
     <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
       <div><b>${cobReal>=cobMeta?'✅':'🎯'} ${AR.format(cobReal)} de ${cobMeta} clientes</b> con compra New PGA en ${mesN.toLowerCase()} · faltan <b>${AR.format(Math.max(0,cobMeta-cobReal))}</b>
