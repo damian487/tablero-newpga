@@ -1999,6 +1999,9 @@ function cierreSeccion(vends, fC){
    (que felicitar y que conversar: dias sin venta, cobertura, foco). El cierre del mes anterior sale de la liquidacion de premios
    (CIERRES, se carga a mano al liquidar cada mes) + reporte diario. */
 const CIERRES = { '2026-11': {"mes":"2026-11","v":{"25":{"obj":21000000.0,"venta":15073681,"pct":71.8,"sach":3,"ms":6,"pil":1,"mp":10,"cob":false,"ncli":64,"ocli":null,"base":0,"prem":0.0},"27":{"obj":21000000.0,"venta":15739146,"pct":74.9,"sach":4,"ms":6,"pil":1,"mp":10,"cob":false,"ncli":48,"ocli":null,"base":0,"prem":0.0},"26":{"obj":21000000.0,"venta":19205510,"pct":91.5,"sach":12,"ms":6,"pil":3,"mp":10,"cob":false,"ncli":72,"ocli":null,"base":32000,"prem":16000.0},"24":{"obj":13000000.0,"venta":13107088,"pct":100.8,"sach":3,"ms":6,"pil":1,"mp":10,"cob":false,"ncli":60,"ocli":null,"base":64000,"prem":32000.0},"28":{"obj":5000000.0,"venta":4521403,"pct":90.4,"sach":4,"ms":6,"pil":7,"mp":10,"cob":false,"ncli":36,"ocli":null,"base":32000,"prem":16000.0},"1":{"obj":8500000.0,"venta":9384968,"pct":110.4,"sach":4,"ms":2,"pil":8,"mp":5,"cob":true,"ncli":64,"ocli":null,"base":100000,"prem":100000},"5":{"obj":4000000.0,"venta":4521155,"pct":113.0,"sach":4,"ms":2,"pil":8,"mp":5,"cob":true,"ncli":51,"ocli":null,"base":100000,"prem":100000},"2":{"obj":3500000.0,"venta":2968812,"pct":84.8,"sach":8,"ms":2,"pil":4,"mp":5,"cob":false,"ncli":59,"ocli":null,"base":0,"prem":0.0},"4":{"obj":3500000.0,"venta":4169728,"pct":119.1,"sach":7,"ms":2,"pil":5,"mp":5,"cob":true,"ncli":56,"ocli":null,"base":100000,"prem":100000},"6":{"obj":3500000.0,"venta":3936728,"pct":112.5,"sach":1,"ms":2,"pil":1,"mp":5,"cob":false,"ncli":63,"ocli":null,"base":100000,"prem":50000.0},"10":{"obj":2500000.0,"venta":2543736,"pct":101.7,"sach":5,"ms":2,"pil":10,"mp":5,"cob":true,"ncli":64,"ocli":45,"base":64000,"prem":64000},"7":{"obj":2300000.0,"venta":2082112,"pct":90.5,"sach":2,"ms":2,"pil":5,"mp":5,"cob":true,"ncli":48,"ocli":45,"base":32000,"prem":32000},"3":{"obj":1800000.0,"venta":1104047,"pct":61.3,"sach":0,"ms":2,"pil":2,"mp":5,"cob":false,"ncli":36,"ocli":40,"base":0,"prem":0.0},"9":{"obj":1800000.0,"venta":1127175,"pct":62.6,"sach":2,"ms":2,"pil":2,"mp":5,"cob":false,"ncli":30,"ocli":40,"base":0,"prem":0.0},"8":{"obj":1800000.0,"venta":670437,"pct":37.2,"sach":2,"ms":2,"pil":0,"mp":5,"cob":false,"ncli":23,"ocli":35,"base":0,"prem":0.0}},"sup":{"Lucy":{"obj":81000000.0,"venta":67646829,"pct":83.5,"prem":0},"Juan":{"obj":33200000.0,"venta":32508897,"pct":97.9,"prem":60000}}} };
+/* 9/12 (Damian): objetivo DESAFIANTE de diciembre para Conquista Filos (ir con ventaja a enero, que baja la actividad):
+   el mayor entre lo que hizo en noviembre y el 70% de su objetivo dic-ene. Total 228 (P&G pide 201 en los 2 meses). */
+const CONQ_DIC = {'24':17,'25':22,'26':17,'27':15,'1':14,'2':18,'3':8,'4':21,'5':23,'6':15,'7':17,'8':7,'9':9,'10':25};
 const CONQ_META = {'24':19,'25':22,'26':22,'27':15,'1':20,'2':19,'3':11,'4':21,'5':23,'6':21,'7':17,'8':8,'9':10,'10':25};
 function diasMesVend(cod, mes){
   const RD = DATA.reporteDiario||{};
@@ -2264,19 +2267,20 @@ function enJuego(vends){
       const f2=n=>n.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
       return `<div style="margin-top:10px;font-weight:700">3 · Conquistá Filos <span class="note" style="font-weight:400">(diciembre + enero · premio: moto para los 20 mejores distribuidores)</span></div>
       <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
-        <div><b>${cli>=253?'✅':'🎯'} ${AR.format(cli)} tiendas con combo de filos</b> en ${mesN.toLowerCase()} · meta de los 2 meses <b>253</b>
-          <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEqF)}</b> de <b>${metaEq}</b>. Diciembre es el mes para hacer la base: en enero baja la actividad.</div></div>
+        <div><b>${cli>=228?'✅':'🎯'} ${AR.format(cli)} de 228 tiendas con combo de filos</b> (objetivo de ${mesN.toLowerCase()}) · P&G pide 201 en los 2 meses
+          <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEqF)} tiendas de ${S.sup==='Lucy'?71:157}</b> (objetivo de diciembre). Diciembre es el mes para hacer la base: en enero baja la actividad.</div></div>
         </div>
-      ${barH(pF, pF>=0.5?'good':pF>=0.25?'warn':'bad', 0.5, '')}
+      ${(()=>{ const pD=Math.min(1,cli/228), e=P.diasMes?(P.diasMes-P.diasRestan)/P.diasMes:0; return barH(pD, pD>=1?'good':pD>=e?'warn':'bad', e, ''); })()}
       ${(()=>{ /* 9/12 (Damian): objetivo por vendedor de Conquista Filos = CONQ_META (Plan Conquista Filos dic-ene, 1/12). Tiendas distintas con combo filos. */
         const porV={}; let hayCli=false;
         fil.forEach(x=>{ if(Array.isArray(x.clientes)){ hayCli=true; x.clientes.forEach(c=>{ (porV[String(c.v)]=porV[String(c.v)]||new Set()).add(String(c.c)); }); } });
         const lleva=cod=>hayCli?((porV[String(cod)]||new Set()).size):fil.reduce((s,x)=>s+(((x.porVendedor||[]).find(y=>String(y.cod)===String(cod))||{}).acumCli||0),0);
         const ls=vends.filter(v=>CONQ_META[v.cod]).map(v=>({v,m:CONQ_META[v.cod],l:lleva(v.cod)})).sort((a,b)=>a.l/a.m-b.l/b.m);
         if(!ls.length) return '';
-        return `<table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Al 31/12</th><th class="n">Objetivo dic-ene</th><th class="n">Faltan</th></tr></thead><tbody>${ls.map(x=>{ const m12=Math.ceil(x.m/2), f=Math.max(0,x.m-x.l), cl=x.l>=x.m?'c-good':x.l>=m12?'':'c-bad';
-          return `<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${cl}"><b>${x.l}</b></td><td class="n">${m12}</td><td class="n">${x.m}</td><td class="n">${f||'✅'}</td></tr>`; }).join('')}</tbody></table>
-        <div class="note" style="margin-top:3px">Tiendas distintas con combo UG2+Venus o PB3+Venus. Al 31/12 = la mitad del objetivo, para hacer la base en diciembre (en enero baja la actividad).</div>`; })()}
+        const esp=P.diasMes?(P.diasMes-P.diasRestan)/P.diasMes:0;
+        return `<table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Objetivo diciembre</th><th class="n">Faltan</th></tr></thead><tbody>${ls.map(x=>{ const d=CONQ_DIC[x.v.cod]||x.m, f=Math.max(0,d-x.l), cl=x.l>=d?'c-good':x.l>=d*esp?'':'c-bad';
+          return `<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${cl}"><b>${x.l}</b></td><td class="n"><b>${d}</b></td><td class="n">${f||'✅'}</td></tr>`; }).join('')}</tbody></table>
+        <div class="note" style="margin-top:3px">Tiendas distintas con combo UG2+Venus o PB3+Venus en diciembre. El objetivo de diciembre es desafiante a propósito: con eso solo ya pasamos lo que pide P&G para los 2 meses y llegamos a enero con ventaja.</div>`; })()}
       <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;margin-top:4px;border-top:1px solid var(--line,#e6e9ef)">
         <div><b>${ixSO>=110?'✅':'🎯'} Sell Out Afeitado y Cuidado de la Barba</b> (toda la categoría)
           <div class="note" style="margin:1px 0 0">${mesN} lleva <b>${f2(soMes)} MSU</b> · al ritmo actual cierra en <b>${f2(soProy)}</b>${espSO<0.25?' <i>(primeros días: proyección poco firme)</i>':''} · meta Ix 110 = <b>${f2(META_SO)} MSU/mes</b></div></div>
