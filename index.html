@@ -2234,7 +2234,7 @@ function enJuego(vends){
     ${fila(soOk.length>0,'Sell Out por categoría',`${soOk.length?'En 90%+: '+soOk.map(s=>nomCat(s.categoria)+' '+Math.round(s.pctAlcance)+'%').join(', ')+'. ':''}${soCerca.length?'Más cerca: '+soCerca.map(s=>nomCat(s.categoria)+' '+Math.round(s.pctAlcance)+'%').join(', ')+'.':'Ninguna categoría cerca del 90%.'} Cada categoría que llega paga sola (90% = 70%).`,'2%')}
 ` : `<div style="margin-top:8px;font-weight:700">1 · Cierre del PFP Oct-Dic</div>
     <div class="note">El detalle de lo que está en juego en el PFP (Almacenes, Autoservicios, Surtido y Sell Out) se ve entrando con la clave PFP (Gerencia → 💰 PFP y MSU).</div>`}
-    <div style="margin-top:10px;font-weight:700">2 · Plan Cobertura Diciembre <span class="note" style="font-weight:400">(1/12 al 31/01)</span></div>
+    <div style="margin-top:10px;font-weight:700">2 · Plan Cobertura Diciembre <span class="note" style="font-weight:400">(solo diciembre: 1/12 al 31/12)</span></div>
     <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
       <div><b>${cobReal>=cobMeta?'✅':'🎯'} ${AR.format(cobReal)} de ${cobMeta} clientes</b> con compra New PGA en ${mesN.toLowerCase()} · faltan <b>${AR.format(Math.max(0,cobMeta-cobReal))}</b>
         <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEq)} clientes de ${metaCobEq}</b> · faltan <b>${AR.format(Math.max(0,metaCobEq-cliEq))}</b>. Filos, pilas y sachets cuentan solo con ½ cartel o más.</div>
