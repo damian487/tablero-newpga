@@ -400,7 +400,8 @@ function pfpPlanV(cod,fecha){
 function indexarFocos(D){
   /* 10/12 (Damian): no empujar pañales (Pampers sin combo desde el 30/11): se saca 'Pañales' de "Le falta" */
   D = D||DATA;
-  ((D&&D.planDia&&D.planDia.clientes)||[]).forEach(c=>{ if(c.falta) c.falta=c.falta.filter(x=>x!=='Pañales'); });
+  /* (10/12) pañales: son para autoservicios; en almacenes/kioscos no se empujan -> se sacan de "Le falta" solo fuera de autoservicios */
+  ((D&&D.planDia&&D.planDia.clientes)||[]).forEach(c=>{ if(c.falta&&!/autoserv/i.test(c.canal||'')) c.falta=c.falta.filter(x=>x!=='Pañales'); });
   const I = {}; const add=(c,t)=>{ c=k(c); if(!c) return; (I[c]=I[c]||[]).push(t); };
   { const O=pfpObj(D); if(O){ /* 9/12: objetivos PFP del cierre del trimestre */
     (O.au||[]).forEach(x=>add(x[0],{t:(x[2]?'🎯 Recuperar autoservicio (compraba P&G)':'🎯 Abrir autoservicio con P&G')+': pedido de entrada Downy + Always + Pilas ≈ '+pesoC(PFP_VAL.u),c:'t-amber',o:0.5}));
