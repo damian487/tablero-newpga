@@ -373,7 +373,7 @@ const PFP_CN={R:'Ropa',F:'Femenino',P:'Pilas'};
 const PFP_VAL={R:8900,F:11200,P:5600}; PFP_VAL.u=PFP_VAL.R+PFP_VAL.F+PFP_VAL.P;
 /* 10/12 (Damian): en almacenes el pedido de entrada es FILOS (lo que mas compra el canal: Venus cartel 141 clientes, PB2 134, PB3 85 en 3 meses);
    combo PB2 o PB3 + Venus (1/2 cartel) ~ $22.000. Suma a Almacenes PFP, Conquista Filos, Plan 700 y Mix Afeitado. Downy/Always/Pilas quedan para autoservicios. */
-PFP_VAL.a=22000; const ENTRADA_ALM='combo filos PB2 o PB3 + Venus (½ cartel) y lo que puedas sumar de Downy, Always o Pilas';
+PFP_VAL.a=22000; const ENTRADA_ALM='combo filos (½ cartel de PB2 o PB3 + 1 cartel de Venus) y lo que puedas sumar de Downy, Always o Pilas';
 const PFP_PROD={R:'Downy 350/500',F:'Always',P:'Pilas AAA/AA'};
 function pfpObj(D){ D=D||DATA; return (D.pfpAvance&&D.pfpAvance.obj)||null; }
 function habDesde(f,hasta){ let n=0; for(let d=f; d<=hasta; d=sumaDia(d,1)){ const w=new Date(d+'T12:00:00Z').getUTCDay(); if(SABADOS_HAB.includes(d)||(w!==0&&w!==6&&!FERIADOS_SRV.includes(d))) n++; } return Math.max(1,n); }
