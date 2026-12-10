@@ -2233,7 +2233,7 @@ function enJuego(vends){
     <div style="margin-top:10px;font-weight:700">2 · Plan Cobertura Diciembre <span class="note" style="font-weight:400">(1/12 al 31/01)</span></div>
     <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
       <div><b>${cobReal>=cobMeta?'✅':'🎯'} ${AR.format(cobReal)} de ${cobMeta} clientes</b> con compra New PGA en ${mesN.toLowerCase()} · faltan <b>${AR.format(Math.max(0,cobMeta-cobReal))}</b>
-        <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEq)}</b> de <b>${metaCobEq}</b> (objetivo del equipo) · faltan <b>${AR.format(Math.max(0,metaCobEq-cliEq))}</b>. Filos, pilas y sachets cuentan solo con ½ cartel o más.</div>
+        <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEq)} clientes de ${metaCobEq}</b> · faltan <b>${AR.format(Math.max(0,metaCobEq-cliEq))}</b>. Filos, pilas y sachets cuentan solo con ½ cartel o más.</div>
         <div class="note" style="margin:1px 0 0">Referencia: en septiembre (766) y noviembre (829) la empresa pasó los 700; tu equipo hizo ${S.sup==='Lucy'?'272 y 246':'419 y 506'} clientes.</div></div>
       <div style="text-align:right;white-space:nowrap"><b>0,5%</b><div class="note" style="margin:1px 0 0">de lo comprado en ${mesN.toLowerCase()}</div></div></div>
     ${barH(pCob, pCob>=1?'good':pCob>=((P.diasMes-P.diasRestan)/P.diasMes)?'warn':'bad', (P.diasMes-P.diasRestan)/P.diasMes, '')}
