@@ -2248,9 +2248,9 @@ function enJuego(vends){
     ${(()=>{ const rest=Math.max(1,P.diasRestan||1), esp=P.diasMes?(P.diasMes-P.diasRestan)/P.diasMes:0;
       const ls=vends.filter(v=>COB_META_V[v.cod]).map(v=>({v,m:COB_META_V[v.cod],l:v.cliMes||0})).sort((a,b)=>a.l/a.m-b.l/b.m);
       if(!ls.length) return '';
-      return `<table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Objetivo</th><th class="n">Faltan</th><th class="n">Por día</th></tr></thead><tbody>${ls.map(x=>{ const f=Math.max(0,x.m-x.l), cl=x.l>=x.m?'c-good':x.l>=x.m*esp?'':'c-bad';
+      return `<details style="margin-top:4px"><summary class="note" style="cursor:pointer">👥 Ver por vendedor</summary><table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Objetivo</th><th class="n">Faltan</th><th class="n">Por día</th></tr></thead><tbody>${ls.map(x=>{ const f=Math.max(0,x.m-x.l), cl=x.l>=x.m?'c-good':x.l>=x.m*esp?'':'c-bad';
         return `<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${cl}"><b>${x.l}</b></td><td class="n">${x.m}</td><td class="n">${f||'✅'}</td><td class="n">${f?Math.ceil(f/rest):''}</td></tr>`; }).join('')}</tbody></table>
-      <div class="note" style="margin-top:3px">En rojo: van por debajo del ritmo del mes. Por día = lo que falta repartido en los ${rest} días hábiles que quedan.</div>`; })()}
+      <div class="note" style="margin-top:3px">En rojo: van por debajo del ritmo del mes. Por día = lo que falta repartido en los ${rest} días hábiles que quedan.</div></details>`; })()}
     ${(()=>{ /* 3/12: Conquistá Filos (dic-26 + ene-27): bimestral, pero diciembre es el mes para trabajarlo.
        Meta interna de tiendas con combo de filos: 253 (P&G pide 20% de la cobertura = ~201); por equipo Lucy 78 / Juan 175 (Excel Plan Conquista Filos). */
       const fil = ((DATA.combos||{}).lista||[]).filter(x=>/^filos_/.test(x.id));
@@ -2278,9 +2278,9 @@ function enJuego(vends){
         const ls=vends.filter(v=>CONQ_META[v.cod]).map(v=>({v,m:CONQ_META[v.cod],l:lleva(v.cod)})).sort((a,b)=>a.l/a.m-b.l/b.m);
         if(!ls.length) return '';
         const esp=P.diasMes?(P.diasMes-P.diasRestan)/P.diasMes:0;
-        return `<table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Objetivo diciembre</th><th class="n">Faltan</th></tr></thead><tbody>${ls.map(x=>{ const d=CONQ_DIC[x.v.cod]||x.m, f=Math.max(0,d-x.l), cl=x.l>=d?'c-good':x.l>=d*esp?'':'c-bad';
+        return `<details style="margin-top:4px"><summary class="note" style="cursor:pointer">👥 Ver por vendedor</summary><table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Objetivo diciembre</th><th class="n">Faltan</th></tr></thead><tbody>${ls.map(x=>{ const d=CONQ_DIC[x.v.cod]||x.m, f=Math.max(0,d-x.l), cl=x.l>=d?'c-good':x.l>=d*esp?'':'c-bad';
           return `<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${cl}"><b>${x.l}</b></td><td class="n"><b>${d}</b></td><td class="n">${f||'✅'}</td></tr>`; }).join('')}</tbody></table>
-        <div class="note" style="margin-top:3px">Tiendas distintas con combo UG2+Venus o PB3+Venus en diciembre. El objetivo de diciembre es desafiante a propósito: con eso solo ya pasamos lo que pide P&G para los 2 meses y llegamos a enero con ventaja.</div>`; })()}
+        <div class="note" style="margin-top:3px">Tiendas distintas con combo UG2+Venus o PB3+Venus en diciembre. El objetivo de diciembre es desafiante a propósito: con eso solo ya pasamos lo que pide P&G para los 2 meses y llegamos a enero con ventaja.</div></details>`; })()}
       <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;margin-top:4px;border-top:1px solid var(--line,#e6e9ef)">
         <div><b>${ixSO>=110?'✅':'🎯'} Sell Out Afeitado y Cuidado de la Barba</b> (toda la categoría)
           <div class="note" style="margin:1px 0 0">${mesN} lleva <b>${f2(soMes)} MSU</b> · al ritmo actual cierra en <b>${f2(soProy)}</b>${espSO<0.25?' <i>(primeros días: proyección poco firme)</i>':''} · meta Ix 110 = <b>${f2(META_SO)} MSU/mes</b></div></div>
