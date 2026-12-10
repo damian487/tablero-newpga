@@ -1688,6 +1688,7 @@ function plan700(){
   if(!vivo) return `<div class="sec"><h2>Plan Cobertura Diciembre</h2><span class="upd">arranca el 1/12</span></div>
   <div class="card alert"><span class="ic">🎯</span><span class="tx">En diciembre hay que llegar a <b>${AR.format(M)} clientes con compra New PGA</b> (cualquier marca) para cobrar el <b>0,5% de la facturación de diciembre</b>. Referencia de este mes: <b>${AR.format(real)}</b> (${eqs}). Ojo: los ~40 de la zona Bernal ya no suman desde diciembre.</span></div>`;
   return `<div class="sec"><h2>Plan Cobertura Diciembre</h2><span class="upd">diciembre · quedan ${dR} días</span></div>
+  <div class="note" style="margin:0 2px 6px;background:#fff6dc;border-radius:9px;padding:6px 9px">🏁 <b>La distribuidora va por el retorno del 0,5%</b>: llegar a ${AR.format(M)} clientes con compra New PGA en diciembre.</div>
   <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
     <div class="card" style="padding:10px 12px"><div class="lab">Clientes con compra</div><div class="mid c-${col}">${AR.format(real)}<small style="font-size:13px;color:var(--muted);font-weight:600"> de ${AR.format(M)}</small></div><div class="note" style="margin:0">${Math.round(p*100)}% · esperado a hoy ${Math.round(esp*100)}%</div></div>
     <div class="card" style="padding:10px 12px"><div class="lab">Faltan</div><div class="mid c-${falta?col:'good'}">${falta?AR.format(falta):'✓'}</div><div class="note" style="margin:0">${falta?`${Math.ceil(falta/dR)} clientes nuevos por día`:'meta cumplida'}</div></div>
@@ -2239,6 +2240,7 @@ function enJuego(vends){
         <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEq)} clientes de ${metaCobEq}</b> · faltan <b>${AR.format(Math.max(0,metaCobEq-cliEq))}</b>. Filos, pilas y sachets cuentan solo con ½ cartel o más.</div>
         <div class="note" style="margin:1px 0 0">Objetivo = lo que hizo cada vendedor en promedio en septiembre y noviembre, los meses en que la empresa pasó los 700.</div></div>
       <div style="text-align:right;white-space:nowrap"><b>0,5%</b><div class="note" style="margin:1px 0 0">de lo comprado en ${mesN.toLowerCase()}</div></div></div>
+    <div class="note" style="margin:2px 0 4px;background:#fff6dc;border-radius:9px;padding:6px 9px">🏁 <b>La distribuidora va por el retorno del 0,5%</b>: llegar a 700 clientes con compra New PGA en ${mesN.toLowerCase()}.</div>
     ${barH(pCob, pCob>=1?'good':pCob>=((P.diasMes-P.diasRestan)/P.diasMes)?'warn':'bad', (P.diasMes-P.diasRestan)/P.diasMes, '')}
     ${(()=>{ const rest=Math.max(1,P.diasRestan||1), esp=P.diasMes?(P.diasMes-P.diasRestan)/P.diasMes:0;
       const ls=vends.filter(v=>COB_META_V[v.cod]).map(v=>({v,m:COB_META_V[v.cod],l:v.cliMes||0})).sort((a,b)=>a.l/a.m-b.l/b.m);
