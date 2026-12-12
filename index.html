@@ -326,7 +326,7 @@ function proxHabil(f){ let d=f; do{ d=sumaDia(d,1); }while(([0,6].includes(new D
 function diaPlan(){ const h=hoyStr(), w=new Date(h+'T12:00:00').getDay(); return (w===0||(w===6&&!SABADOS_HAB.includes(h))||NO_LABORA.includes(h)||(()=>{ const n=new Date(); return n.getHours()*60+n.getMinutes()>=CIERRE_MIN; })())?proxHabil(h):h; }
 const DNOM=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 function nomDia(f){ return DNOM[new Date(f+'T12:00:00').getDay()]; } /* nombre REAL del dia (la ruta puede ser otra: semana corrida) */
-function rutaDe(f){ return RUTA_CORRIDA[f]?' · ruta del '+DIAS.find(d=>d[0]===RUTA_CORRIDA[f])[1].toLowerCase():''; }
+function rutaDe(f){ return RUTA_CORRIDA[f]?' · ruta del '+nomDia(RUTA_CORRIDA_F[f]).toLowerCase()+' '+fdate(RUTA_CORRIDA_F[f]):''; }
 function codDia(f){ if(RUTA_CORRIDA[f]) return RUTA_CORRIDA[f]; const w=new Date(f+'T12:00:00').getDay(); return DIAS[(w>=1&&w<=5?w:1)-1][0]; }
 /* venta que hay que traer en la fecha f: lo que falta del objetivo repartido en los dias habiles que quedan desde f
    (el Worker lo calcula para el dia de su corrida; si f es posterior se descuentan los dias del medio) */
@@ -965,7 +965,7 @@ function minutoDeOro(v, conTags, fecha){
   if(!hoyR.length||!v.objetivo) return '';
   /* 1) metas del dia */
   const esHoy = fecha===hoyStr(), metaV = metaDia(v,fecha), restan = restanDesde(fecha);
-  const diaTxt = esHoy ? 'hoy' : 'del '+nomDia(fecha).toLowerCase();
+  const diaTxt = esHoy ? 'hoy' : 'del '+nomDia(RUTA_CORRIDA_F[fecha]||fecha).toLowerCase();
   const cliDia = v.objCli ? Math.max(0,Math.ceil((v.objCli-(v.cliMes||0))/restan)) : null;
   let vt=0, pt=0; const desde=(DATA.kpis||{}).mesDesde||(P.mes+'-01');
   Object.entries(DATA.reporteDiario||{}).forEach(([f,r])=>{ if(f<desde||f>=fecha) return; const x=(r.porVendedor||[]).find(y=>y.cod===v.cod); if(x&&x.ccc>0){ vt+=x.venta||0; pt+=x.ccc; } });
@@ -997,7 +997,7 @@ function minutoDeOro(v, conTags, fecha){
   const Q=(n,t,body)=>`<div class="oroq"><div class="oroqt"><span>${n}</span>${t}</div>${body}</div>`;
   return `<div class="card oro">
     <div class="row"><div class="lab" style="color:#8a5a00;display:flex;align-items:center">Mi minuto de oro<svg width="34" height="14" viewBox="0 0 34 14" style="vertical-align:-2px;margin-left:6px"><defs><linearGradient id="lgo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe17a"/><stop offset=".55" stop-color="#f0a91b"/><stop offset="1" stop-color="#b87a00"/></linearGradient></defs><path d="M6 1h22l5 12H1z" fill="url(#lgo)" stroke="#9a6700" stroke-width="1"/><path d="M7.5 3h19l1.4 3.5H6.1z" fill="#fff3c4" opacity=".7"/></svg></div><span class="note" style="margin:0">${esHoy?'antes de salir':'para '+fdate(fecha)}</span></div>
-    ${esHoy?'':`<div class="note" style="margin:2px 0 6px">📅 Plan del ${nomDia(fecha).toLowerCase()} ${fdate(fecha)}${rutaDe(fecha)}, armado con la venta al cierre de hoy. Dejá tu compromiso cargado desde ahora.</div>`}
+    ${esHoy?'':`<div class="note" style="margin:2px 0 6px">📅 Plan del ${nomDia(RUTA_CORRIDA_F[fecha]||fecha).toLowerCase()} ${fdate(RUTA_CORRIDA_F[fecha]||fecha)}${RUTA_CORRIDA[fecha]?` (lo hacés el ${nomDia(fecha).toLowerCase()} ${fdate(fecha)})`:''}, armado con la venta al cierre de hoy. Dejá tu compromiso cargado desde ahora.</div>`}
     ${Q(1,`¿Cuáles son mis metas ${esHoy?'de hoy':diaTxt}?`,`<div class="oro3">
       <div><span>Venta ${esHoy?'hoy':'del día'}</span><b>${pesoC(metaV)}</b>${llegoObj(v)?'<small>tu promedio diario</small>':''}</div>
       ${pedidos?`<div><span>Pedidos</span><b>${pedidos}</b><small>de ${hoyR.length} en ruta</small></div>`:''}
