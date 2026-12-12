@@ -1965,8 +1965,9 @@ function cierreSeccion(vends, fC){
   const ok=(l,c)=>c>0?(l>=c?'c-good':l>=c*0.7?'c-warn':'c-bad'):'';
   const vRow=r=>{ const {v,x,vv,cp}=r, nL=(x.nuevos||[]).length;
     const cumplio=cp?((vv.ccc>=(+cp.ped||0))&&(nL>=(+cp.cli||0))):null;
-    return `<details class="card" style="margin-top:8px"><summary><span>${cp?(cumplio?'✅':'🟠'):'⚪'} <b>${esc(nombreV(v.nombre))}</b></span><span class="sm">${cp?`${vv.ccc}/${cp.ped} ped · ${nL}/${cp.cli} nuevos`:'sin registro'}${(()=>{ const a=accVend(v.cod); return a&&a.sin.length?` · <span class="c-bad">${a.sin.length}d sin App</span>`:''; })()}</span></summary><div class="in">
+    return `<details class="card" style="margin-top:8px"><summary><span>${cp?(cumplio?'✅':'🟠'):'⚪'} <b>${esc(nombreV(v.nombre))}</b></span><span class="sm">${cp?`${vv.ccc}/${cp.ped} ped · ${nL}/${cp.cli} nuevos`:'sin registro'}${(()=>{ const a=almVend(v.cod); return a&&(a.est==='rojo'||a.est==='atr')?` · <span class="c-bad">${a.est==='rojo'?'🚨':'⚠️'} Alm ${a.l}/${a.est==='rojo'?a.venc.meta:a.esp}</span>`:''; })()}${(()=>{ const a=accVend(v.cod); return a&&a.sin.length?` · <span class="c-bad">${a.sin.length}d sin App</span>`:''; })()}</span></summary><div class="in">
       ${(()=>{ const a=accVend(v.cod); return a?`<div class="note" style="margin:0 0 6px;border-radius:9px;padding:7px 9px;background:${a.sin.length?'#fdecea':'#eaf6ec'}">${accTxt(a)}</div>`:''; })()}
+      ${(()=>{ const a=almVend(v.cod); return a?`<div class="note" style="margin:0 0 6px;border-radius:9px;padding:7px 9px;background:${a.est==='rojo'||a.est==='atr'?'#fdecea':'#eaf6ec'}">${almTxt(a)}</div>`:''; })()}
       <div class="note" style="margin:0 0 6px">${cp?`🤝 Comprometió (${esc(cp.hora)}): <b>${cp.ped} pedidos</b> y <b>${cp.cli} clientes nuevos</b>${cp.meta?` · meta ${pesoC(cp.meta)}`:''}`:'⚪ Sin compromiso registrado en el servidor para este día.'}</div>
       <table><thead><tr><th></th><th class="n">${cp?'Comprometido':''}</th><th class="n">Logrado</th></tr></thead><tbody>
         <tr><td>Venta</td><td class="n">${cp&&cp.meta?pesoC(cp.meta):''}</td><td class="n ${cp&&cp.meta?ok(vv.venta,cp.meta):''}"><b>${pesoC(vv.venta)}</b></td></tr>
@@ -2242,6 +2243,45 @@ function pfpResumenSup(){
     <div class="note" style="margin-top:3px">P&G al ${fdate((A.oficial||{}).fecha||'')} + lo que sumó el tablero. Al cierre = si seguimos al ritmo actual (MSU: el de diciembre; clientes: el del trimestre). Lo que falta se trabaja con <b>Clientes que Suman</b> en el Minuto de oro.</div>`;
 }
 const COB_META_EQ = {Juan:[1,2,3,4,5,6,7,8,9,10].reduce((s,c)=>s+COB_META_V[c],0), Lucy:[24,25,26,27].reduce((s,c)=>s+COB_META_V[c],0)}; /* Plan Cobertura diciembre: objetivo de clientes con compra New PGA por equipo (9/12) */
+/* 12/12 (Damian): PLAN ALMACENES cierre PFP Oct-Dic. P&G pide 489 almacenes con compra P&G en el trimestre; al 11/12 ibamos 282
+   (faltan 207) -> meta con colchon 261 repartida por vendedor (0,9 x 'para recuperar' + 0,38 x 'nos compran sin P&G').
+   p = almacenes de su ruta que al 11/12 NO habian comprado P&G desde el 1/10; cuenta los que compran desde el 11/12.
+   s = cortes: hasta 19/12, 21-23/12, 28-30/12 (60/25/15%). Alerta: rojo si no llego a un corte ya vencido, naranja si va atrasado. */
+const ALM_PLAN = {"1":{"m":19,"s":[12,5,2],"p":["781","834","997","1004","1273","1291","1403","1712","1801","1805","1806","2124","2130","2171","2181","2231","2261","2363","2384","2409","2485","2525","2561","2897","2951","3985","4172","4175","5573","5575","5640","5789","6099","6110","6536","13023"]},"2":{"m":37,"s":[23,10,4],"p":["342","839","999","1193","1206","1209","1226","1236","1249","1282","1350","1361","1528","1766","1904","1923","1927","1928","1930","2042","2043","2089","2160","2240","2286","2287","2395","2526","2656","2735","2737","2739","2809","2819","2871","2974","3481","4138","4159","4161","4181","4272","4401","4498","4616","4623","4628","5619","5826","13110","13115","16005","16023","16026"]},"3":{"m":28,"s":[17,7,4],"p":["979","1019","1045","1154","1167","1185","1188","1261","1272","1319","1470","1476","2072","2104","2387","2461","2580","2607","2765","2921","2976","2981","3231","3239","3261","3292","3380","3495","3547","3580","3581","3863","3935","3988","3989","4003","4005","4014","4016","4033","4043","4097","4230","4304","4390","4813","4880","4936","5217","5572","5774","6574","13028"]},"4":{"m":31,"s":[19,8,4],"p":["765","782","842","1043","1084","1121","1122","1262","1515","1521","1580","1604","1752","1881","1911","2024","2038","2073","2096","2101","2185","2259","2343","2421","2472","2648","2779","2855","2918","2931","2970","2984","3197","3769","4062","4211","4909","5039","5097","5144","5157","5161","5287","5292","5455","5484","5728","5922","6075","6115","6155","6229","6262","6391","6478","6514","6523","6621","6754","13051","13066"]},"5":{"m":30,"s":[18,8,4],"p":["340","954","1058","1363","1409","1482","1743","1879","1887","2060","2129","2254","2401","2415","2428","2490","2540","2786","3183","3246","3412","3593","3615","3783","3994","4049","4058","4173","4241","4348","4435","4674","4779","4886","4927","4929","4948","4998","5028","5052","5434","5550","6042","6521","6563"]},"6":{"m":28,"s":[17,7,4],"p":["644","723","754","800","939","1144","1239","1348","1494","1495","1635","1636","1838","1845","1864","1907","1908","2070","2078","2178","2281","2584","2705","2771","2822","3310","3349","3560","3705","5089","5272","5298","5359","5711","6138","6169","6284","6307","6330","6339","6430","6457","6509","6542","6582","6661","6729"]},"7":{"m":26,"s":[16,7,3],"p":["761","1129","1140","1358","1435","1438","1629","2169","3283","3847","3874","4416","4442","4467","4468","4591","4617","4701","4932","5008","5078","5080","5166","5195","5226","5397","5684","5702","5759","5921","6012","6036","6144","6148","6171","6197","6275","6367","6396","6412","6416","6429","6447","6484","6486","6520","6526","6533"]},"8":{"m":21,"s":[13,6,2],"p":["940","1639","1648","2247","2499","3151","3209","3241","3273","3338","3498","3537","3555","3610","3625","3685","4248","4250","4314","4411","4418","4432","4456","4546","4678","4692","4695","4794","4832","4882","4894","4967","5960","5990","6608"]},"9":{"m":25,"s":[15,7,3],"p":["336","853","1266","1589","1649","1727","1903","2037","2307","2585","2957","3020","3158","3219","3237","3365","3396","3446","3494","3497","3514","3532","3628","3816","4167","4171","4228","4376","4497","4501","4505","4571","4649","4717","4793","4806","5001","5181","5709","5722","5808","6696","6732","6743"]},"10":{"m":16,"s":[10,4,2],"p":["348","663","699","786","991","1025","1100","1366","1851","2243","2471","2875","3114","3524","3842","3858","3877","3895","4244","4254","4519","4520","4582","4823","4865","4892","4915","4916","4971","5595","6600","10422","13411"]}};
+const ALM_DESDE='2026-12-11', ALM_CORTES=[['2026-12-19',['2026-12-12','2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-19']],['2026-12-23',['2026-12-21','2026-12-22','2026-12-23']],['2026-12-30',['2026-12-28','2026-12-29','2026-12-30']]];
+function almVend(cod){
+  const X=ALM_PLAN[String(cod)]; if(!X) return null;
+  const P=DATA.planDia||{}, hoy=P.hoy||hoyStr(), U={}; (P.clientes||[]).forEach(c=>{ U[c.c]=c.u||''; });
+  const l=X.p.filter(c=>(U[c]||'')>=ALM_DESDE).length;
+  let acum=0, esp=0, venc=null, sig=null;
+  ALM_CORTES.forEach(([fin,dias],i)=>{ const meta=acum+X.s[i];
+    if(fin<hoy){ esp=meta; if(l<meta) venc={fin,meta}; }
+    else { const hechos=dias.filter(d=>d<hoy).length; if(!sig) sig={fin,meta}; if(hechos) esp=Math.max(esp, acum+Math.floor(X.s[i]*hechos/dias.length)); }
+    acum=meta; });
+  const est = l>=X.m?'ok' : venc?'rojo' : l<esp?'atr' : 'bien';
+  return {l, m:X.m, esp, venc, sig, est, falta:Math.max(0,X.m-l)};
+}
+function almTxt(a){ const fd=f=>fdate(f);
+  if(a.est==='ok') return `✅ Plan Almacenes cumplido: <b>${a.l} de ${a.m}</b> almacenes nuevos con P&G.`;
+  if(a.est==='rojo') return `🚨 <b>No cumplió el corte del ${fd(a.venc.fin)}</b> en Almacenes: lleva <b>${a.l}</b> y tenía que tener <b>${a.venc.meta}</b>. Meta final ${a.m} al 30/12 (faltan ${a.falta}).`;
+  if(a.est==='atr') return `⚠️ <b>Atrasado en Almacenes</b>: lleva <b>${a.l}</b> y a hoy debería tener <b>${a.esp}</b>${a.sig?` · corte ${fd(a.sig.fin)}: ${a.sig.meta}`:''} · meta ${a.m} al 30/12.`;
+  return `🏪 Almacenes: lleva <b>${a.l} de ${a.m}</b>${a.sig?` · próximo corte ${fd(a.sig.fin)}: ${a.sig.meta}`:''}.`;
+}
+function almSeccion(vends){
+  const ls=vends.map(v=>({v,a:almVend(v.cod)})).filter(x=>x.a); if(!ls.length) return '';
+  const L=ls.reduce((s,x)=>s+x.a.l,0), Mt=ls.reduce((s,x)=>s+x.a.m,0);
+  const malos=ls.filter(x=>x.a.est==='rojo'||x.a.est==='atr').sort((x,y)=>(x.a.est==='rojo'?0:1)-(y.a.est==='rojo'?0:1)||(x.a.l-x.a.esp)-(y.a.l-y.a.esp));
+  const P=DATA.planDia||{}, e=Mt?Math.min(1,ls.reduce((s,x)=>s+x.a.esp,0)/Mt):0, pA=Mt?Math.min(1,L/Mt):0;
+  const cls=a=>a.est==='ok'?'c-good':a.est==='rojo'?'c-bad':a.est==='atr'?'c-warn':'';
+  return `<div style="margin-top:10px;font-weight:700">4 · Plan Almacenes <span class="note" style="font-weight:400">(cierre del PFP Oct-Dic: P&G pide 489 almacenes con compra P&G en el trimestre)</span></div>
+    <div style="padding:5px 0;border-top:1px solid var(--line,#e6e9ef)"><b>${L>=Mt?'✅':'🎯'} Tu equipo lleva ${AR.format(L)} almacenes nuevos de ${Mt}</b> desde el 11/12 · faltan <b>${AR.format(Math.max(0,Mt-L))}</b>
+      <div class="note" style="margin:1px 0 0">Al 11/12 íbamos 282 de 489 (faltaban 207); la meta de 261 trae colchón. Con 1 producto P&G el almacén ya cuenta.</div></div>
+    ${barH(pA, L>=Mt?'good':pA>=e?'warn':'bad', e, '')}
+    ${malos.length?`<div class="note" style="margin:4px 0;background:#fdecea;border-radius:9px;padding:6px 9px">${malos.map(x=>`<div>${x.a.est==='rojo'?'🚨':'⚠️'} <b>${esc(nombreV(x.v.nombre))}</b>: ${x.a.l} de ${x.a.est==='rojo'?x.a.venc.meta+' (corte '+fdate(x.a.venc.fin)+' no cumplido)':x.a.esp+' esperados a hoy'}</div>`).join('')}</div>`
+      :`<div class="note" style="margin:4px 0;background:#eaf6ec;border-radius:9px;padding:6px 9px">✅ Nadie atrasado en Almacenes.</div>`}
+    <details style="margin-top:4px"><summary class="note" style="cursor:pointer">👥 Ver por vendedor</summary><table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Debería hoy</th><th class="n">Meta 30/12</th><th class="n">Faltan</th></tr></thead><tbody>${ls.sort((x,y)=>(x.a.l-x.a.esp)-(y.a.l-y.a.esp)).map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${cls(x.a)}"><b>${x.a.l}</b></td><td class="n">${x.a.esp}</td><td class="n">${x.a.m}</td><td class="n">${x.a.falta||'✅'}</td></tr>`).join('')}</tbody></table>
+    <div class="note" style="margin-top:3px">Cortes: 60% hasta el sáb 19/12, 85% al 23/12 y 100% al 30/12. 🚨 = no llegó a un corte ya vencido · ⚠️ = va por debajo de lo que debería tener a hoy. Cuenta almacenes de su ruta que no habían comprado P&G desde octubre y compran desde el 11/12.</div></details>`;
+}
 function enJuego(vends){
   const conPFP = !!(DATA.pfp&&DATA.pfp.sellIn); /* DATA.pfp solo llega con la clave PFP */
   const F = conPFP ? DATA.pfp : {sellIn:{total:0}, canales:[], sellOut:[], surtidoCandidatas:[]};
@@ -2334,6 +2374,7 @@ function enJuego(vends){
             <div class="note" style="margin:3px 0 0">Pasar de 105 a 110 duplica los puntos de este pilar: ahí está la diferencia en el ranking.</div></div>
           <div class="note" style="margin-top:6px">Ranking con datos de Thalamus; desempate por Ix y después por % de combos. Premio: una moto para los 20 mejores distribuidores, que se sortea entre los vendedores que mejor trabajen el plan.</div>
         </div></details>`; })()}
+    ${S.sup==='Lucy'?'':almSeccion(vends)}
   </div>`;
 }
 
