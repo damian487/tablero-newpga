@@ -324,6 +324,9 @@ function sumaDia(f,n){ const d=new Date(f+'T12:00:00Z'); d.setUTCDate(d.getUTCDa
 function proxHabil(f){ let d=f; do{ d=sumaDia(d,1); }while(([0,6].includes(new Date(d+'T12:00:00Z').getUTCDay())&&!SABADOS_HAB.includes(d))||NO_LABORA.includes(d)); return d; }
 /* dia que se esta planificando: hoy hasta las 15:45; despues del cierre (o fin de semana), el proximo dia habil */
 function diaPlan(){ const h=hoyStr(), w=new Date(h+'T12:00:00').getDay(); return (w===0||(w===6&&!SABADOS_HAB.includes(h))||NO_LABORA.includes(h)||(()=>{ const n=new Date(); return n.getHours()*60+n.getMinutes()>=CIERRE_MIN; })())?proxHabil(h):h; }
+const DNOM=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+function nomDia(f){ return DNOM[new Date(f+'T12:00:00').getDay()]; } /* nombre REAL del dia (la ruta puede ser otra: semana corrida) */
+function rutaDe(f){ return RUTA_CORRIDA[f]?' · ruta del '+DIAS.find(d=>d[0]===RUTA_CORRIDA[f])[1].toLowerCase():''; }
 function codDia(f){ if(RUTA_CORRIDA[f]) return RUTA_CORRIDA[f]; const w=new Date(f+'T12:00:00').getDay(); return DIAS[(w>=1&&w<=5?w:1)-1][0]; }
 /* venta que hay que traer en la fecha f: lo que falta del objetivo repartido en los dias habiles que quedan desde f
    (el Worker lo calcula para el dia de su corrida; si f es posterior se descuentan los dias del medio) */
@@ -333,7 +336,8 @@ const llegoObj = v => v.objetivo>0 && (v.mtd||0)>=v.objetivo;
 const subeEscala = v => v.objetivo>0 && (v.mtd||0)/v.objetivo<1.10 ? ' Recordá que podés seguir subiendo de escala para llevarte más $$$.' : '';
 function promDia(v){ const P=DATA.planDia; return Math.round((v.mtd||0)/Math.max(1,(P.diasMes||0)-(P.diasRestan||0))); }
 function metaDia(v,f){ const P=DATA.planDia; if(llegoObj(v)) return promDia(v); if(!P.hoy||f<=P.hoy) return v.hoy; return Math.round(Math.max(0,(v.objetivo||0)-(v.mtd||0))/restanDesde(f)); }
-function fechaDeDia(ref,dia){ if(dia==='Lu'&&SABADOS_HAB.includes(ref)) return ref; const d=new Date(ref+'T00:00:00Z'); const iso=d.getUTCDay()||7; d.setUTCDate(d.getUTCDate()-(iso-1)+(DOW[dia]-1)); return d.toISOString().slice(0,10); }
+function fechaDeDia(ref,dia){ if(RUTA_CORRIDA[ref]){ const blq=Object.keys(RUTA_CORRIDA).filter(f=>(f<'2026-12-18')===(ref<'2026-12-18')); const f=blq.find(x=>RUTA_CORRIDA[x]===dia); if(f) return f; }
+  if(dia==='Lu'&&SABADOS_HAB.includes(ref)) return ref; const d=new Date(ref+'T00:00:00Z'); const iso=d.getUTCDay()||7; d.setUTCDate(d.getUTCDate()-(iso-1)+(DOW[dia]-1)); return d.toISOString().slice(0,10); }
 /* 8/12 Damian: clientes que YA llevaron un combo vigente (tope por tienda) -> se marcan en rojo en el plan del dia para no volver a ofrecerlo */
 let _cmbCli=null, _cmbKey='';
 function combosDelCli(cli,fecha){ const L=((DATA.combos||{}).lista)||[]; const key=fecha+'|'+L.length;
@@ -476,9 +480,9 @@ function render(){
   if(S.modo==='alc') return renderAlcance();
   const P = DATA.planDia, app = document.getElementById('app');
   const v = P.vendedores.find(x=>x.cod===S.vend);
-  const hoy = hoyStr(), base = diaPlan(), fecha = fechaDeDia(base,S.dia), diaN = SABADOS_HAB.includes(fecha)?'Sábado':DIAS.find(d=>d[0]===S.dia)[1];
+  const hoy = hoyStr(), base = diaPlan(), fecha = fechaDeDia(base,S.dia), diaN = nomDia(fecha);
   const dowHoy = new Date(base+'T12:00:00').getDay(), maniana = base!==hoy, metaBase = metaDia(v,base);
-  const diaBaseN = DIAS.find(d=>d[0]===codDia(base))[1].toLowerCase();
+  const diaBaseN = nomDia(base).toLowerCase();
   const transc = Math.max(0,(P.diasMes-P.diasRestan)), esperado = P.diasMes? transc/P.diasMes : 0;
   const mesN = MESES[+P.mes.slice(5,7)-1];
 
@@ -535,8 +539,8 @@ function render(){
       <select class="vsel" id="vsel">${P.vendedores.map(x=>`<option value="${x.cod}"${x.cod===v.cod?' selected':''}>${x.cod} · ${esc(nombreV(x.nombre))}</option>`).join('')}</select></div>
     ${S.desdeSup&&!MODO_VEND?`<button class="vsel" id="volverSup" style="margin:6px 0 2px;cursor:pointer">← Volver al equipo ${esc(S.sup)}</button>`:''}
     <div class="hello">Hola, ${esc(nombreV(v.nombre).split(' ')[0])}</div>
-    <div class="sub">${unaLista?`${ruta.length} clientes en tu cartera`:`${diaN} ${fdate(fecha)} · ${ruta.length} clientes en tu ruta`} · quedan ${P.diasRestan} días hábiles</div>
-    <div class="days" style="${unaLista?'display:none':''}">${DIAS.map(([c,n],i)=>`<button data-d="${c}" aria-pressed="${c===S.dia}" class="${i+1===dowHoy?'today':''}">${n.slice(0,3)}</button>`).join('')}</div>
+    <div class="sub">${unaLista?`${ruta.length} clientes en tu cartera`:`${diaN} ${fdate(fecha)}${rutaDe(fecha)} · ${ruta.length} clientes en tu ruta`} · quedan ${P.diasRestan} días hábiles</div>
+    <div class="days" style="${unaLista?'display:none':''}">${DIAS.map(([c,n],i)=>`<button data-d="${c}" aria-pressed="${c===S.dia}" class="${c===codDia(base)?'today':''}">${n.slice(0,3)}</button>`).join('')}</div>
   </header>
   <main class="sheet">
     ${fecha===base&&!unaLista?(base.slice(0,7)===P.mes?minutoDeOro(v,conTags,fecha):`<div class="card note">🗓️ El Minuto de oro del ${diaN.toLowerCase()} ${fdate(fecha)} empieza mes nuevo: se arma con la primera actualización del mes.</div>`):''}
@@ -959,7 +963,7 @@ function minutoDeOro(v, conTags, fecha){
   if(!hoyR.length||!v.objetivo) return '';
   /* 1) metas del dia */
   const esHoy = fecha===hoyStr(), metaV = metaDia(v,fecha), restan = restanDesde(fecha);
-  const diaTxt = esHoy ? 'hoy' : 'del '+DIAS.find(d=>d[0]===codDia(fecha))[1].toLowerCase();
+  const diaTxt = esHoy ? 'hoy' : 'del '+nomDia(fecha).toLowerCase();
   const cliDia = v.objCli ? Math.max(0,Math.ceil((v.objCli-(v.cliMes||0))/restan)) : null;
   let vt=0, pt=0; const desde=(DATA.kpis||{}).mesDesde||(P.mes+'-01');
   Object.entries(DATA.reporteDiario||{}).forEach(([f,r])=>{ if(f<desde||f>=fecha) return; const x=(r.porVendedor||[]).find(y=>y.cod===v.cod); if(x&&x.ccc>0){ vt+=x.venta||0; pt+=x.ccc; } });
@@ -991,7 +995,7 @@ function minutoDeOro(v, conTags, fecha){
   const Q=(n,t,body)=>`<div class="oroq"><div class="oroqt"><span>${n}</span>${t}</div>${body}</div>`;
   return `<div class="card oro">
     <div class="row"><div class="lab" style="color:#8a5a00;display:flex;align-items:center">Mi minuto de oro<svg width="34" height="14" viewBox="0 0 34 14" style="vertical-align:-2px;margin-left:6px"><defs><linearGradient id="lgo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe17a"/><stop offset=".55" stop-color="#f0a91b"/><stop offset="1" stop-color="#b87a00"/></linearGradient></defs><path d="M6 1h22l5 12H1z" fill="url(#lgo)" stroke="#9a6700" stroke-width="1"/><path d="M7.5 3h19l1.4 3.5H6.1z" fill="#fff3c4" opacity=".7"/></svg></div><span class="note" style="margin:0">${esHoy?'antes de salir':'para '+fdate(fecha)}</span></div>
-    ${esHoy?'':`<div class="note" style="margin:2px 0 6px">📅 Plan del ${DIAS.find(d=>d[0]===codDia(fecha))[1].toLowerCase()} ${fdate(fecha)}, armado con la venta al cierre de hoy. Dejá tu compromiso cargado desde ahora.</div>`}
+    ${esHoy?'':`<div class="note" style="margin:2px 0 6px">📅 Plan del ${nomDia(fecha).toLowerCase()} ${fdate(fecha)}${rutaDe(fecha)}, armado con la venta al cierre de hoy. Dejá tu compromiso cargado desde ahora.</div>`}
     ${Q(1,`¿Cuáles son mis metas ${esHoy?'de hoy':diaTxt}?`,`<div class="oro3">
       <div><span>Venta ${esHoy?'hoy':'del día'}</span><b>${pesoC(metaV)}</b>${llegoObj(v)?'<small>tu promedio diario</small>':''}</div>
       ${pedidos?`<div><span>Pedidos</span><b>${pedidos}</b><small>de ${hoyR.length} en ruta</small></div>`:''}
@@ -1984,7 +1988,7 @@ function cierreSeccion(vends, fC){
         <div class="lab" style="margin-top:10px">Focos del día</div>
         ${x.focos.map(fo=>`<div class="note" style="margin:3px 0"><b>${fo.n}</b>: trajo <b>${fo.tr.length}</b> de ${fo.cs.length}${fo.tr.length?' · '+fo.tr.map(c=>esc(titulo(limpio(c.rs||c.c)))).join(', '):''}</div>`).join('')}`:''}
     </div></details>`; };
-  return `<div class="sec"><h2>🏁 Cierre del día</h2><span class="upd">${DIAS.find(d=>d[0]===codDia(fC))[1]} ${fdate(fC)}${parcial?' · parcial':''}</span></div>
+  return `<div class="sec"><h2>🏁 Cierre del día</h2><span class="upd">${nomDia(fC)} ${fdate(fC)}${rutaDe(fC)}${parcial?' · parcial':''}</span></div>
     <div class="card">
       <div class="note" style="margin:0 0 8px">${parcial?'Se va completando con cada actualización (cada hora hasta las 15:30). ':''}Lo que el equipo salió a buscar en el Minuto de oro contra lo que trajo.</div>
       <div class="grid2">
@@ -2076,7 +2080,7 @@ function renderFichaV(){
   const maxV = Math.max(necDia, ...dias.map(d=>d.v), 1);
   let acum = 0;
   const filasD = dias.map(d=>{ acum+=d.v; const w=Math.round(d.v/maxV*100);
-    return `<tr><td>${DIAS.find(x=>x[0]===codDia(d.f))?.[1].slice(0,3)||''} ${fdate(d.f)}</td><td class="n"><b class="${d.v<20000?'c-bad':''}">${d.v<20000?'⛔ '+pesoC(d.v):pesoC(d.v)}</b></td>
+    return `<tr><td>${nomDia(d.f).slice(0,3)} ${fdate(d.f)}</td><td class="n"><b class="${d.v<20000?'c-bad':''}">${d.v<20000?'⛔ '+pesoC(d.v):pesoC(d.v)}</b></td>
       <td style="width:38%"><div style="height:9px;border-radius:5px;background:${d.v<20000?'var(--bad)':'var(--good)'};width:${Math.max(3,w)}%"></div></td>
       <td class="n">${d.pl?`${d.ef}/${d.pl}`:'—'}</td><td class="n">${pesoC(acum)}</td></tr>`; }).join('');
   app.innerHTML = `
@@ -2470,7 +2474,7 @@ function renderSup(){
     ${cierreSeccion(vends, (DATA.intradia&&DATA.intradia.fecha)||fHoy)}
     <div class="sec"><h2>Mi equipo</h2><span class="upd">primero los que más necesitan ayuda</span></div>
     <button class="go" id="ficheq" style="width:100%;margin:0 0 10px;background:#0b2a4a;color:#fff;border-color:#0b2a4a"><svg width="22" height="16" viewBox="0 0 22 16" style="vertical-align:-3px;margin-right:4px" aria-hidden="true"><circle cx="15" cy="4.2" r="3.2" fill="#c9d1dc"/><path d="M9.5 16c0-3.8 2.5-6.3 5.5-6.3s5.5 2.5 5.5 6.3z" fill="#c9d1dc"/><circle cx="8" cy="4.6" r="3.6" fill="#fff" stroke="#0b2a4a" stroke-width="1"/><path d="M1.5 16c0-4.2 2.9-7 6.5-7s6.5 2.8 6.5 7z" fill="#fff" stroke="#0b2a4a" stroke-width="1"/></svg>Ficha del equipo para la reunión grupal</button>
-    <div class="card note" style="margin:0 0 10px">🤝 Compromisos para el ${fComp===hoyStr()?'día de hoy':DIAS.find(d=>d[0]===codDia(fComp))[1].toLowerCase()+' '+fdate(fComp)}: ${compOk?`<b>${nComp} de ${vends.length}</b> vendedores con compromiso registrado.${nComp<vends.length?' Sin registro: '+vends.filter(v=>!compDe(v.cod,fComp)).map(v=>esc(nombreV(v.nombre).split(' ')[0])).join(', ')+'.':''}`:'buscando…'}${compFallaNota(fComp)}</div>
+    <div class="card note" style="margin:0 0 10px">🤝 Compromisos para el ${fComp===hoyStr()?'día de hoy':nomDia(fComp).toLowerCase()+' '+fdate(fComp)+rutaDe(fComp)}: ${compOk?`<b>${nComp} de ${vends.length}</b> vendedores con compromiso registrado.${nComp<vends.length?' Sin registro: '+vends.filter(v=>!compDe(v.cod,fComp)).map(v=>esc(nombreV(v.nombre).split(' ')[0])).join(', ')+'.':''}`:'buscando…'}${compFallaNota(fComp)}</div>
     ${filas.map(f=>{ const v=f.v, h=f.hoy, s=sem(f.r);
       const efm = f.ef&&f.ef.efectividad!=null ? Math.round(f.ef.efectividad)+'%' : '—';
       const gv = gpsEq ? (gpsEq.porVendedor||[]).find(x=>String(x.cod)===String(v.cod)) : null;
