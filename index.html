@@ -314,13 +314,17 @@ const NO_LABORA = ['2026-12-24','2026-12-25','2026-12-31','2027-01-01'];        
 const FERIADOS_SRV = ['2026-11-20','2026-12-24','2026-12-25','2026-12-31','2027-01-01']; /* los mismos que usa el Worker para contar dias habiles */
 const SABADOS_HAB = ['2026-12-12','2026-12-19','2027-01-09']; /* sabados que se trabajan: 12 y 19/12 por el 24 y 25; 9/1 por el 31/12 (Damian 7/12) */
 /* sabado de trabajo = ruta del lunes de esa semana (Damian 7/12): dia de ruta y fecha para la frecuencia */
-function diaRuta(f){ return SABADOS_HAB.includes(f)?'Lu':['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()]; }
-function fechaRuta(f){ if(!SABADOS_HAB.includes(f)) return f; const d=new Date(f+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()-5); return d.toISOString().slice(0,10); }
+/* 12/12 (Damian): SEMANA CORRIDA por los feriados del 24/25: cada dia habil hace la ruta del dia siguiente y el mie 23 cierra con la del
+   viernes (10 dias habiles = 10 rutas). RUTA_CORRIDA_F = fecha original de esa ruta, para la frecuencia quincenal/mensual. */
+const RUTA_CORRIDA = {'2026-12-12':'Lu','2026-12-14':'Ma','2026-12-15':'Mi','2026-12-16':'Ju','2026-12-17':'Vi','2026-12-18':'Lu','2026-12-19':'Ma','2026-12-21':'Mi','2026-12-22':'Ju','2026-12-23':'Vi'};
+const RUTA_CORRIDA_F = {'2026-12-12':'2026-12-14','2026-12-14':'2026-12-15','2026-12-15':'2026-12-16','2026-12-16':'2026-12-17','2026-12-17':'2026-12-18','2026-12-18':'2026-12-21','2026-12-19':'2026-12-22','2026-12-21':'2026-12-23','2026-12-22':'2026-12-24','2026-12-23':'2026-12-25'};
+function diaRuta(f){ if(RUTA_CORRIDA[f]) return RUTA_CORRIDA[f]; return SABADOS_HAB.includes(f)?'Lu':['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()]; }
+function fechaRuta(f){ if(RUTA_CORRIDA_F[f]) return RUTA_CORRIDA_F[f]; if(!SABADOS_HAB.includes(f)) return f; const d=new Date(f+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()-5); return d.toISOString().slice(0,10); }
 function sumaDia(f,n){ const d=new Date(f+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
 function proxHabil(f){ let d=f; do{ d=sumaDia(d,1); }while(([0,6].includes(new Date(d+'T12:00:00Z').getUTCDay())&&!SABADOS_HAB.includes(d))||NO_LABORA.includes(d)); return d; }
 /* dia que se esta planificando: hoy hasta las 15:45; despues del cierre (o fin de semana), el proximo dia habil */
 function diaPlan(){ const h=hoyStr(), w=new Date(h+'T12:00:00').getDay(); return (w===0||(w===6&&!SABADOS_HAB.includes(h))||NO_LABORA.includes(h)||(()=>{ const n=new Date(); return n.getHours()*60+n.getMinutes()>=CIERRE_MIN; })())?proxHabil(h):h; }
-function codDia(f){ const w=new Date(f+'T12:00:00').getDay(); return DIAS[(w>=1&&w<=5?w:1)-1][0]; }
+function codDia(f){ if(RUTA_CORRIDA[f]) return RUTA_CORRIDA[f]; const w=new Date(f+'T12:00:00').getDay(); return DIAS[(w>=1&&w<=5?w:1)-1][0]; }
 /* venta que hay que traer en la fecha f: lo que falta del objetivo repartido en los dias habiles que quedan desde f
    (el Worker lo calcula para el dia de su corrida; si f es posterior se descuentan los dias del medio) */
 function restanDesde(f){ const P=DATA.planDia; let n=P.diasRestan; for(let d=P.hoy; d && d<f; d=sumaDia(d,1)){ const w=new Date(d+'T12:00:00Z').getUTCDay(); if(SABADOS_HAB.includes(d)||(w!==0&&w!==6&&!FERIADOS_SRV.includes(d))) n--; } return Math.max(1,n); }
@@ -1023,7 +1027,7 @@ function minutoDeOro(v, conTags, fecha){
 function kafSemana(cod){
   const h=new Date(hoyStr()+'T12:00:00'), dw=h.getDay()||7, lun=new Date(h); lun.setDate(h.getDate()-(dw-1));
   const out=[];
-  for(let i=0;i<5;i++){ const d=new Date(lun); d.setDate(lun.getDate()+i); const f=d.toISOString().slice(0,10), dc=['Do','Lu','Ma','Mi','Ju','Vi','Sa'][d.getDay()];
+  for(let i=0;i<5;i++){ const d=new Date(lun); d.setDate(lun.getDate()+i); const f=d.toISOString().slice(0,10), dc=diaRuta(f);
     const ruta=new Set(), dup=new Set(), au=new Set();
     DATA.planDia.clientes.forEach(c=>{ if(c.v!==String(cod)||!(c.d||'').split(' ').includes(dc)||!esVisita(c.fr,c.pv,f)) return; ruta.add(c.c); if(esDupKaf(c)){ dup.add(c.c); if(/autoservicio/i.test(c.canal||'')) au.add(c.c); } });
     out.push({f, dc, ruta:ruta.size, dup:dup.size, au:au.size}); }
