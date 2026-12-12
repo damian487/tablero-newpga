@@ -436,6 +436,8 @@ function indexarFocos(D){
    la misma cuenta que "Ruta de hoy" y el mapa. Mensuales/quincenales solo la semana que les toca. */
 function ajustarRuta(D){
   try{
+    /* 12/12: los clientes de doble visita (Lu Ju / Ma Vi) llegaban 2 veces (misma fila) -> se mostraban repetidos en el plan del dia */
+    if(D.planDia&&Array.isArray(D.planDia.clientes)){ const vis=new Set(); D.planDia.clientes=D.planDia.clientes.filter(c=>{ const k=c.v+'|'+c.c+'|'+(c.d||''); if(vis.has(k)) return false; vis.add(k); return true; }); }
     const cl=(D.planDia&&D.planDia.clientes)||[], RD=D.reporteDiario||{}; if(!cl.length) return D;
     const idx={}; cl.forEach(c=>(c.d||'').split(' ').forEach(dc=>{ if(!dc) return; const k=c.v+'|'+dc; (idx[k]=idx[k]||[]).push(c); }));
     Object.keys(RD).forEach(f=>{ const R=RD[f]; if(!R||!R.porVendedor) return;
