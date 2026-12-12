@@ -762,6 +762,11 @@ function renderDia(){
         ${vs.length>1?`<tr class="me"><td>Total</td>${['a','u','R','F','P'].map(k=>{ const [t,n]=tot(k); return `<td class="n">${t} / ${n}</td>`; }).join('')}</tr>`:''}
       </tbody></table>
       ${(()=>{ const det=vs.filter(x=>x.d.some(y=>y.trajo.length)); return det.length?`<details style="margin-top:8px"><summary class="note" style="margin:0">Ver qué clientes trajo cada uno</summary>${det.map(x=>`<div class="note" style="margin:6px 0 0"><b>${esc(nombreV(x.v.nombre))}</b>: ${x.d.filter(y=>y.trajo.length).map(y=>`${NK[y.k]}: ${y.trajo.map(c=>esc(c+' '+(rsC[c]||''))).join(', ')}`).join(' · ')}</div>`).join('')}</details>`:''; })()}
+      ${(()=>{ const ac=vs.map(x=>({v:x.v,p:pfpPlanV(x.v.cod,f)})).filter(x=>x.p&&x.p.length); if(!ac.length) return '';
+        const c2=(p,k)=>{ const x=p.find(y=>y.k===k); if(!x) return '<td class="n">—</td>'; return `<td class="n"><b class="${x.av>=x.m?'c-good':''}">${x.av}</b> <span class="note" style="margin:0">/ ${x.m}</span></td>`; };
+        return `<div class="lab" style="margin-top:12px">Acumulado desde el 10/12 (lleva / meta de diciembre)</div><table><thead><tr><th>Vendedor</th>${['a','u','R','F','P'].map(k=>`<th class="n">${NK[k]}</th>`).join('')}</tr></thead><tbody>
+          ${ac.map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td>${['a','u','R','F','P'].map(k=>c2(x.p,k)).join('')}</tr>`).join('')}</tbody></table>
+          <div class="note" style="margin-top:3px">Este seguimiento ya no lo ve el vendedor: en su Minuto de oro tiene el aviso del Plan Almacenes. La meta de almacenes que manda es la del Plan Almacenes (cierre Oct-Dic), en "Qué está en juego".</div>`; })()}
       <div class="note">Necesitaba = lo que le faltaba de su meta de diciembre al empezar el día, repartido en los días que quedaban. Trajo = clientes nuevos para el trimestre (primera compra desde el 1/10) que le compraron ese día: almacenes con cualquier P&G, y Downy, Always o Pilas en Autoservicios y Almacenes.</div></div>`; })()}
     <div class="sec"><h2>Ver detalle</h2></div>
     <details class="card"${serieMes.length?'':' hidden'}><summary>El mes, día por día <span class="sm">${serieMes.length} días · ${pesoC(acumMes)}</span></summary><div class="in">
@@ -1023,14 +1028,7 @@ function minutoDeOro(v, conTags, fecha){
       ${pedidos?`<div><span>Pedidos</span><b>${pedidos}</b><small>de ${hoyR.length} en ruta</small></div>`:''}
       ${cliDia!=null?`<div><span>Clientes a sumar</span><b>${cliDia}</b></div>`:''}
     </div>
-    ${(()=>{ const pp=pfpPlanV(v.cod,fecha); if(!pp||!pp.length) return ''; const pend=pp.filter(x=>x.falta);
-      const val=pend.reduce((t,x)=>t+x.dia*PFP_VAL[x.k],0), alm=pend.find(x=>x.k==='a'), aut=pend.find(x=>x.k==='u'), sur=pend.filter(x=>x.k!=='a'&&x.k!=='u');
-      const abA=alm?`<b>${alm.dia} Almacén${alm.dia>1?'es':''}</b> con ${ENTRADA_ALM} (≈ ${pesoC(PFP_VAL.a)} c/u)`:'', abU=aut?`<b>${aut.dia} Autoservicio${aut.dia>1?'s':''}</b> con Downy + Always + Pilas (≈ ${pesoC(PFP_VAL.u)} c/u)`:'';
-      const ab=[abA,abU].filter(Boolean).join(' y ');
-      const txt=[ab?`Sumá ${ab}`:'',
-                 sur.length?`${ab?'agregá':'Sumá'} ${sur.map(x=>`<b>${PFP_PROD[x.k]}</b> en ${x.dia} cliente${x.dia>1?'s':''}`).join(', ')}`:''].filter(Boolean).join(' y ');
-      return `<div class="oropr" style="padding:8px 10px;margin-bottom:6px">🎯 <b>Clientes que Suman!!!</b>: ${pend.length?`${txt}. Son ≈ <b>${pesoC(val)}</b> de venta${metaV?` (${Math.round(100*val/metaV)}% de tu meta ${esHoy?'de hoy':'del día'})`:''}.`:'<b>¡ya cumpliste tu plan de diciembre!</b>'}
-        <div class="note" style="margin:3px 0 0">Llevás desde el 10/12: ${pp.map(x=>`${x.k==='a'?'almacenes nuevos':x.k==='u'?'autoservicios nuevos':PFP_PROD[x.k]} ${x.av}/${x.m}${x.falta?'':' ✓'}`).join(' · ')}. En tu ruta están marcados con 🎯.</div></div>`; })()}
+    ${''/* 12/12 (Damian): el seguimiento de Clientes que Suman sale del vendedor (queda el aviso del Plan Almacenes) y pasa al supervisor (Reporte > Clientes que suman: acumulado desde el 10/12) */}
     ${v.premio?premioDetalle(v,P,faltaObj):(v.premio===null&&v.objetivo?`<div class="oropr" style="padding:8px 10px">💰 <b>Premio -----</b> (a definir): ${faltaObj>0?`te faltan <b>${pesoC(faltaObj)}</b> para tu objetivo (${pesoC(faltaObj/Math.max(1,P.diasRestan))} por día)`:`<b>¡Llegaste a tu objetivo!</b> Seguí sumando.`}</div>`:'')}`)}
     ${clave.length?Q(2,'¿Qué salgo a buscar?',clave.map(c=>{ const cs=combosDelCli(c.c,fecha); return `<div class="oroc"><b>${esc(c.c)} · ${esc(titulo(limpio(c.rs)))}</b><span>${esc(queOfrecer(c))}</span>${cs.length?`<span style="color:#c62828;font-weight:700">${esc(txtCombos(cs))}</span>`:''}</div>`; }).join('')):''}
     ${Q(3,'¿Qué productos tengo en foco?',`<div class="orof">${focos.map(f=>`<span class="${f.c?'':'cero'}"><b>${f.n}</b>${f.c?` · ${f.c} cliente${f.c>1?'s':''} ${diaTxt}`:' · sin pendientes '+diaTxt}</span>`).join('')}</div>`)}
