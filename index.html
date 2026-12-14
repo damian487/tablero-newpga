@@ -988,6 +988,16 @@ function almLista(v, fecha){ const X=ALM_PLAN[String(v.cod)]; if(!X) return ''; 
       return `<div style="margin-top:5px"><b>Ruta del ${(DIAS.find(d=>d[0]===dc)||[0,'sin día'])[1].toLowerCase()}</b>${f?` <span style="opacity:.75">· próxima visita ${nomDia(f).toLowerCase()} ${fdate(f)}</span>`:''} (${L.length})
         ${L.map(c=>`<div style="margin-left:8px">${rec.has(String(c.c))?'★ ':''}${esc(c.c)} · ${esc(titulo(limpio(c.rs||'')))}${c.dir?` <span style="opacity:.7">· ${esc(titulo(limpio(c.dir)))}</span>`:''}</div>`).join('')}</div>`; }).join('')}
     <div style="margin-top:4px;font-size:12px;opacity:.8">★ = compró P&G entre julio y septiembre y no volvió (el más fácil). Sin estrella = nos compra otras marcas pero nunca P&G. Cuando compran, salen de la lista.</div></details>`; }
+/* 14/12 (Damian): y la lista de los que NO suman porque ya compraron P&G en el trimestre (se les sigue vendiendo, pero no mueven el objetivo) */
+function almListaNo(v, fecha){ const X=ALM_PLAN[String(v.cod)]; if(!X) return ''; const pool=new Set(X.p), vis=new Set(), G={};
+  ((DATA.planDia||{}).clientes||[]).forEach(c=>{ if(c.v!==String(v.cod)||vis.has(c.c)||pool.has(String(c.c))||!/almac/i.test(c.canal||'')||!((c.u||'')>='2026-10-01')) return; vis.add(c.c);
+    (c.d||'-').split(' ').forEach(dc=>{ (G[dc]=G[dc]||[]).push(c); }); });
+  const n=vis.size; if(!n) return '';
+  const dias=Object.keys(G).sort((a,b)=>'LuMaMiJuVi-'.indexOf(a)-'LuMaMiJuVi-'.indexOf(b));
+  return `<details style="margin-top:5px"><summary style="cursor:pointer;font-weight:700">🚫 Ver los ${n} almacenes que NO suman (ya compraron P&G desde octubre)</summary>
+    ${dias.map(dc=>`<div style="margin-top:5px"><b>Ruta del ${(DIAS.find(d=>d[0]===dc)||[0,'sin día'])[1].toLowerCase()}</b> (${G[dc].length})
+      ${G[dc].sort((a,b)=>(b.u||'').localeCompare(a.u||'')).map(c=>`<div style="margin-left:8px">${esc(c.c)} · ${esc(titulo(limpio(c.rs||'')))} <span style="opacity:.7">· última compra P&G ${fdate(c.u)}</span></div>`).join('')}</div>`).join('')}
+    <div style="margin-top:4px;font-size:12px;opacity:.8">A estos se les sigue vendiendo normalmente (la venta vale), pero para P&G ya están contados en el trimestre: no mueven el objetivo de almacenes.</div></details>`; }
 function almBanner(v, fecha, ruta){
   const X=ALM_PLAN[String(v.cod)], a=almVend(v.cod); if(!X||!a||fecha<'2026-12-12'||fecha>'2026-12-30') return '';
   const debia=almEspHasta(X,fecha,false), meta=Math.max(almEspHasta(X,fecha,true), a.l), traer=Math.max(0,meta-a.l);
@@ -1005,7 +1015,7 @@ function almBanner(v, fecha, ruta){
         ${V.suman.length?`<div>✅ <b>Suman (${V.suman.length})</b>: ${V.suman.map(nm).join(' · ')}</div>`:''}
         ${V.no.length?`<div>❌ <b>No suman (${V.no.length})</b>, ya compraban P&G desde octubre: ${V.no.map(nm).join(' · ')}</div>`:''}</div>`; })()}
     <div style="margin-top:2px;font-size:12px;opacity:.8">Con 1 producto P&G ya cuenta: combo filos (½ cartel de PB3 + 1 cartel de Venus) y lo que puedas de Downy, Always o Pilas.</div>
-    ${almLista(v, fecha)}</div>`;
+    ${almLista(v, fecha)}${almListaNo(v, fecha)}</div>`;
 }
 function minutoDeOro(v, conTags, fecha){
   const P=DATA.planDia, hoyR=conTags.filter(c=>!c.dup);
