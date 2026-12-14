@@ -988,7 +988,7 @@ function almBanner(v, fecha, ruta){
       :`🏪 <b>Almacenes</b>: llevás <b>${a.l} de ${X.m}</b>.${traer?` Para el ${dTxt} traé <b>${traer}</b> ${traer===1?'almacén nuevo':'almacenes nuevos'} con P&G.`:' Vas al día.'}`}
     ${traer&&cand.length?`<div style="margin-top:3px">En esta ruta tenés <b>${cand.length}</b> para sumar: ${lista}${cand.length>8?' …':''}</div>`:''}
     ${(()=>{ const V=almVendidos(v.cod); if(!V||(!V.suman.length&&!V.no.length)) return ''; const nm=c=>`${esc(c.c)} · ${esc(titulo(limpio(c.rs||'')))}`;
-      return `<div style="margin-top:4px;padding-top:4px;border-top:1px dashed rgba(0,0,0,.15)">Desde el 11/12 vendiste P&G a <b>${V.suman.length+V.no.length}</b> almacén${V.suman.length+V.no.length===1?'':'es'}:
+      return `<div style="margin-top:4px;padding-top:4px;border-top:1px dashed rgba(0,0,0,.15)">Desde el 11/12 vendiste P&G a <b>${V.suman.length+V.no.length}</b> ${V.suman.length+V.no.length===1?'almacén':'almacenes'}:
         ${V.suman.length?`<div>✅ <b>Suman (${V.suman.length})</b>: ${V.suman.map(nm).join(' · ')}</div>`:''}
         ${V.no.length?`<div>❌ <b>No suman (${V.no.length})</b>, ya compraban P&G desde octubre: ${V.no.map(nm).join(' · ')}</div>`:''}</div>`; })()}
     <div style="margin-top:2px;font-size:12px;opacity:.8">Con 1 producto P&G ya cuenta: combo filos (½ cartel de PB3 + 1 cartel de Venus) y lo que puedas de Downy, Always o Pilas.</div></div>`;
@@ -1005,8 +1005,13 @@ function minutoDeOro(v, conTags, fecha){
   const ticket = pt?vt/pt:0, pedidos = ticket>0?Math.ceil((metaV||0)/ticket):null;
   const faltaObj=Math.max(0,(v.objetivo||0)-(v.mtd||0));
   /* 2) que salgo a buscar: clientes clave */
-  const clave=hoyR.filter(c=>!c.hoy&&!(c.mes>0)).map(c=>({c,sc:(c.m3||0)+((window.FOCOS[k(c.c)]||[]).length?50000:0)+(c.otras?30000:0)})).sort((a,b)=>b.sc-a.sc).slice(0,6).map(x=>x.c);
-  const queOfrecer=c=>{ const f=(window.FOCOS[k(c.c)]||[])[0]; if(f) return f.t; if(c.falta&&c.falta.length) return 'Le falta: '+c.falta.slice(0,2).join(', '); if(c.otras) return 'Nos compra otras líneas: entrar con P&G'; return c.m3>0?'Reponer (compraba '+pesoC(c.m3)+'/mes)':'Presentar P&G'; };
+  /* 14/12 (Damian): primero los almacenes de esta ruta que SUMAN al Plan Almacenes (sin P&G desde octubre), con su oportunidad */
+  const almX=(typeof ALM_PLAN!=='undefined'&&fecha<='2026-12-30')?ALM_PLAN[String(v.cod)]:null, almPool=new Set(almX?almX.p:[]);
+  const esAlmC=c=>almPool.has(String(c.c))&&!((c.u||'')>=ALM_DESDE);
+  const almC=hoyR.filter(esAlmC).sort((a,b)=>(b.m3||0)-(a.m3||0)).slice(0,6);
+  const clave=[...almC, ...hoyR.filter(c=>!esAlmC(c)&&!c.hoy&&!(c.mes>0)).map(c=>({c,sc:(c.m3||0)+((window.FOCOS[k(c.c)]||[]).length?50000:0)+(c.otras?30000:0)})).sort((a,b)=>b.sc-a.sc).map(x=>x.c)].slice(0,Math.max(6,almC.length+3));
+  const queOfrecer=c=>{ const f=(window.FOCOS[k(c.c)]||[])[0];
+    if(esAlmC(c)) return '🏪 Suma al Plan Almacenes (no compró P&G desde octubre): entrar con combo filos (½ cartel de PB3 + 1 cartel de Venus)'+(f&&!/filos|venus/i.test(f.t)?' · '+f.t:''); if(f) return f.t; if(c.falta&&c.falta.length) return 'Le falta: '+c.falta.slice(0,2).join(', '); if(c.otras) return 'Nos compra otras líneas: entrar con P&G'; return c.m3>0?'Reponer (compraba '+pesoC(c.m3)+'/mes)':'Presentar P&G'; };
   /* 3) focos fijos: Combo Filos + Venus (UG2/PB3, cuenta para Conquista Filos dic-ene), Sachets H&S y Pilas (Damian 17/11, renombrado 30/11) */
   const FOCOS_DIA=[['Combo Filos + Venus',t=>t==='Venus'||(/^(Filos|Combo Filos)/.test(t)&&/UG2|PB3/.test(t)),'VENUS',['GILLETTE']],['Sachets H&S',t=>t==='Sachets H&S','HEAD AND SHOULDERS',[]],['Pilas',t=>t==='Pilas','PHILCO',[]]];
   const focos=FOCOS_DIA.map(([n,f,m,ex])=>({n,m,ex,c:hoyR.filter(c=>(window.FOCOS[k(c.c)]||[]).some(t=>f(t.t))).length}));
