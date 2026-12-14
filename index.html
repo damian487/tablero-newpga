@@ -970,6 +970,11 @@ function premioDetalle(v,P,faltaObj){
 function almEspHasta(X, f, incluye){ let acum=0, esp=0;
   ALM_CORTES.forEach(([fin,dias],i)=>{ const n=dias.filter(d=>incluye?d<=f:d<f).length; if(n) esp=Math.max(esp, acum+(n===dias.length?X.s[i]:Math.floor(X.s[i]*n/dias.length))); acum+=X.s[i]; });
   return esp; }
+/* 14/12 (Damian): almacenes de su ruta que compraron P&G desde el 11/12: los que SUMAN (no habian comprado P&G desde el 1/10)
+   y los que NO suman (ya eran clientes P&G del trimestre: la venta vale, pero P&G ya los contaba). */
+function almVendidos(cod){ const X=ALM_PLAN[String(cod)]; if(!X) return null; const pool=new Set(X.p), vis=new Set(), suman=[], no=[];
+  ((DATA.planDia||{}).clientes||[]).forEach(c=>{ if(c.v!==String(cod)||vis.has(c.c)||!/almac/i.test(c.canal||'')||!((c.u||'')>=ALM_DESDE)) return; vis.add(c.c); (pool.has(String(c.c))?suman:no).push(c); });
+  return {suman, no}; }
 function almBanner(v, fecha, ruta){
   const X=ALM_PLAN[String(v.cod)], a=almVend(v.cod); if(!X||!a||fecha<'2026-12-12'||fecha>'2026-12-30') return '';
   const debia=almEspHasta(X,fecha,false), meta=Math.max(almEspHasta(X,fecha,true), a.l), traer=Math.max(0,meta-a.l);
@@ -982,6 +987,10 @@ function almBanner(v, fecha, ruta){
     ${atras?`🚨 <b>No cumpliste con los almacenes del objetivo diario</b>: llevás <b>${a.l}</b> y tenías que tener <b>${debia}</b>. <b>Ingresalos en la planificación del ${dTxt}</b>: tenés que traer <b>${traer} ${traer===1?'almacén nuevo':'almacenes nuevos'}</b> con P&G.`
       :`🏪 <b>Almacenes</b>: llevás <b>${a.l} de ${X.m}</b>.${traer?` Para el ${dTxt} traé <b>${traer}</b> ${traer===1?'almacén nuevo':'almacenes nuevos'} con P&G.`:' Vas al día.'}`}
     ${traer&&cand.length?`<div style="margin-top:3px">En esta ruta tenés <b>${cand.length}</b> para sumar: ${lista}${cand.length>8?' …':''}</div>`:''}
+    ${(()=>{ const V=almVendidos(v.cod); if(!V||(!V.suman.length&&!V.no.length)) return ''; const nm=c=>`${esc(c.c)} · ${esc(titulo(limpio(c.rs||'')))}`;
+      return `<div style="margin-top:4px;padding-top:4px;border-top:1px dashed rgba(0,0,0,.15)">Desde el 11/12 vendiste P&G a <b>${V.suman.length+V.no.length}</b> almacén${V.suman.length+V.no.length===1?'':'es'}:
+        ${V.suman.length?`<div>✅ <b>Suman (${V.suman.length})</b>: ${V.suman.map(nm).join(' · ')}</div>`:''}
+        ${V.no.length?`<div>❌ <b>No suman (${V.no.length})</b>, ya compraban P&G desde octubre: ${V.no.map(nm).join(' · ')}</div>`:''}</div>`; })()}
     <div style="margin-top:2px;font-size:12px;opacity:.8">Con 1 producto P&G ya cuenta: combo filos (½ cartel de PB3 + 1 cartel de Venus) y lo que puedas de Downy, Always o Pilas.</div></div>`;
 }
 function minutoDeOro(v, conTags, fecha){
@@ -2307,8 +2316,8 @@ function almSeccion(vends){
     ${barH(pA, L>=Mt?'good':pA>=e?'warn':'bad', e, '')}
     ${malos.length?`<div class="note" style="margin:4px 0;background:#fdecea;border-radius:9px;padding:6px 9px">${malos.map(x=>`<div>${x.a.est==='rojo'?'🚨':'⚠️'} <b>${esc(nombreV(x.v.nombre))}</b>: ${x.a.l} de ${x.a.est==='rojo'?x.a.venc.meta+' (corte '+fdate(x.a.venc.fin)+' no cumplido)':x.a.esp+' esperados a hoy'}</div>`).join('')}</div>`
       :`<div class="note" style="margin:4px 0;background:#eaf6ec;border-radius:9px;padding:6px 9px">✅ Nadie atrasado en Almacenes.</div>`}
-    <details style="margin-top:4px"><summary class="note" style="cursor:pointer">👥 Ver por vendedor</summary><table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Debería hoy</th><th class="n">Meta 30/12</th><th class="n">Faltan</th></tr></thead><tbody>${ls.sort((x,y)=>(x.a.l-x.a.esp)-(y.a.l-y.a.esp)).map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${cls(x.a)}"><b>${x.a.l}</b></td><td class="n">${x.a.esp}</td><td class="n">${x.a.m}</td><td class="n">${x.a.falta||'✅'}</td></tr>`).join('')}</tbody></table>
-    <div class="note" style="margin-top:3px">Cortes: 60% hasta el sáb 19/12, 85% al 23/12 y 100% al 30/12. 🚨 = no llegó a un corte ya vencido · ⚠️ = va por debajo de lo que debería tener a hoy. Cuenta almacenes de su ruta que no habían comprado P&G desde octubre y compran desde el 11/12.</div></details>`;
+    <details style="margin-top:4px"><summary class="note" style="cursor:pointer">👥 Ver por vendedor</summary><table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Debería hoy</th><th class="n">Meta 30/12</th><th class="n">Faltan</th><th class="n">Vendió sin sumar</th></tr></thead><tbody>${ls.sort((x,y)=>(x.a.l-x.a.esp)-(y.a.l-y.a.esp)).map(x=>{ const V=almVendidos(x.v.cod)||{no:[]}; return `<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${cls(x.a)}"><b>${x.a.l}</b></td><td class="n">${x.a.esp}</td><td class="n">${x.a.m}</td><td class="n">${x.a.falta||'✅'}</td><td class="n" title="${esc(V.no.map(c=>c.c+' '+titulo(limpio(c.rs||''))).join(', '))}">${V.no.length||''}</td></tr>`; }).join('')}</tbody></table>
+    <div class="note" style="margin-top:3px">Cortes: 60% hasta el sáb 19/12, 85% al 23/12 y 100% al 30/12. 🚨 = no llegó a un corte ya vencido · ⚠️ = va por debajo de lo que debería tener a hoy. Cuenta almacenes de su ruta que no habían comprado P&G desde octubre y compran desde el 11/12. "Vendió sin sumar" = almacenes a los que vendió P&G desde el 11/12 pero que ya eran clientes P&G del trimestre (la venta vale, el objetivo no se mueve).</div></details>`;
 }
 function enJuego(vends){
   const conPFP = !!(DATA.pfp&&DATA.pfp.sellIn); /* DATA.pfp solo llega con la clave PFP */
