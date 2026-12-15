@@ -2348,6 +2348,30 @@ function almSeccion(vends){
     <details style="margin-top:4px"><summary class="note" style="cursor:pointer">👥 Ver por vendedor</summary><table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Debería hoy</th><th class="n">Meta 30/12</th><th class="n">Faltan</th><th class="n">Vendió sin sumar</th></tr></thead><tbody>${ls.sort((x,y)=>(x.a.l-x.a.esp)-(y.a.l-y.a.esp)).map(x=>{ const V=almVendidos(x.v.cod)||{no:[]}; return `<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${cls(x.a)}"><b>${x.a.l}</b></td><td class="n">${x.a.esp}</td><td class="n">${x.a.m}</td><td class="n">${x.a.falta||'✅'}</td><td class="n" title="${esc(V.no.map(c=>c.c+' '+titulo(limpio(c.rs||''))).join(', '))}">${V.no.length||''}</td></tr>`; }).join('')}</tbody></table>
     <div class="note" style="margin-top:3px">Cortes: 60% hasta el sáb 19/12, 85% al 23/12 y 100% al 30/12. 🚨 = no llegó a un corte ya vencido · ⚠️ = va por debajo de lo que debería tener a hoy. Cuenta almacenes de su ruta que no habían comprado P&G desde octubre y compran desde el 11/12. "Vendió sin sumar" = almacenes a los que vendió P&G desde el 11/12 pero que ya eran clientes P&G del trimestre (la venta vale, el objetivo no se mueve).</div></details>`;
 }
+/* 15/12 (Damian): PROMO SEMANAL (promo 131, 10%) como herramienta para llegar al MIX de productos del PFP. Para el supervisor:
+   quien la usa (clientes con la promo en la semana) y cuantos clientes NUEVOS para el trimestre trae en Ropa (Downy), Pilas y
+   Femenino (Always), las categorias del Mix que estan en juego. La semana vigente es el combo 'promo_semanal_10' (config ⚙️). */
+function promoSemSeccion(vends, num){
+  const cb=(((DATA.combos||{}).lista)||[]).find(x=>x.id==='promo_semanal_10'); if(!cb) return '';
+  const desde=cb.desde, hoy=(DATA.planDia||{}).hoy||hoyStr(), O=pfpObj(), NC={'AFEITADO Y CUIDADO DE LA BARBA':'Afeitado','CUIDADO DEL CABELLO':'Cabello','CUIDADO FEMENINO':'Femenino','PILAS Y BATERIAS':'Pilas','CUIDADO DE LA ROPA':'Ropa','CUIDADO ORAL':'Oral','CUIDADO DEL BEBE':'Bebé','DESODORANTES':'Desodorantes'};
+  const A=pfpConOficial(DATA.pfpAvance||DATA.pfp)||{}, su=(A.surtido||[]), ok=su.filter(c=>c.alcanzado), pend=su.filter(c=>!c.alcanzado).sort((a,b)=>(a.objetivo-a.real)-(b.objetivo-b.real));
+  const enPromo=['CUIDADO DE LA ROPA','PILAS Y BATERIAS','CUIDADO DEL CABELLO','CUIDADO DEL BEBE'];
+  const ls=vends.map(v=>{ const cli=new Set((cb.clientes||[]).filter(c=>String(c.v)===String(v.cod)&&c.f>=desde).map(c=>c.c));
+      const pv=(cb.porVendedor||[]).find(x=>String(x.cod)===String(v.cod))||{dias:{}}, dias=Object.entries(pv.dias||{}).filter(([f,x])=>f>=desde&&x.cli>0);
+      const nv=k=>O&&O.nuevos?O.nuevos.filter(x=>x[1]===String(v.cod)&&x[2]===k&&x[3]>=desde).length:0;
+      return {v, cli:cli.size, dias:dias.length, imp:dias.reduce((t,[,x])=>t+(x.imp||0),0), R:nv('R'), P:nv('P'), F:nv('F')}; }).sort((a,b)=>b.cli-a.cli);
+  const sinUso=ls.filter(x=>!x.cli);
+  const T=k=>ls.reduce((t,x)=>t+x[k],0);
+  return `<div style="margin-top:10px;font-weight:700">${num||5} · Promo semanal y Mix de productos <span class="note" style="font-weight:400">(${esc(cb.nombre)})</span></div>
+    <div style="padding:5px 0;border-top:1px solid var(--line,#e6e9ef)"><b>${ok.length>=4?'✅':'🎯'} Mix: ${ok.length} de 8 categorías</b>${ok.length?' ('+ok.map(c=>NC[c.categoria]||c.categoria).join(', ')+')':''} · cobra desde 4.
+      <div class="note" style="margin:1px 0 0">Las más cerca: ${pend.slice(0,4).map(c=>`<b>${NC[c.categoria]||c.categoria}</b> faltan ${AR.format(c.objetivo-c.real)} clientes${enPromo.includes(c.categoria)?' 🏷️':''}`).join(' · ')}. 🏷️ = tiene productos en la promo de esta semana.</div>
+      <div class="note" style="margin:1px 0 0">Cuenta el cliente (autoservicio o almacén) que compra por primera vez en el trimestre algo de esa categoría.</div></div>
+    ${sinUso.length?`<div class="note" style="margin:4px 0;background:#fdecea;border-radius:9px;padding:6px 9px">⚠️ <b>No usaron la promo esta semana</b>: ${sinUso.map(x=>esc(nombreV(x.v.nombre))).join(', ')}.</div>`:`<div class="note" style="margin:4px 0;background:#eaf6ec;border-radius:9px;padding:6px 9px">✅ Todo el equipo vendió con la promo esta semana.</div>`}
+    <details style="margin-top:4px"><summary class="note" style="cursor:pointer">👥 Ver por vendedor</summary><table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Clientes con la promo</th><th class="n">Días que la usó</th><th class="n">Nuevos Ropa</th><th class="n">Nuevos Pilas</th><th class="n">Nuevos Femenino</th></tr></thead><tbody>
+      ${ls.map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${x.cli?'':'c-bad'}"><b>${x.cli}</b></td><td class="n">${x.dias}</td><td class="n">${x.R||''}</td><td class="n">${x.P||''}</td><td class="n">${x.F||''}</td></tr>`).join('')}
+      <tr class="me"><td>Equipo</td><td class="n">${T('cli')}</td><td class="n"></td><td class="n">${T('R')}</td><td class="n">${T('P')}</td><td class="n">${T('F')}</td></tr></tbody></table>
+    <div class="note" style="margin-top:3px">Desde el ${fdate(desde)}. "Clientes con la promo" = clientes distintos a los que vendió algún artículo de la promo semanal con el 10%. "Nuevos" = clientes que compran esa categoría por primera vez en el trimestre (suman al Mix), con o sin la promo.</div></details>`;
+}
 function enJuego(vends){
   const conPFP = !!(DATA.pfp&&DATA.pfp.sellIn); /* DATA.pfp solo llega con la clave PFP */
   const F = conPFP ? DATA.pfp : {sellIn:{total:0}, canales:[], sellOut:[], surtidoCandidatas:[]};
@@ -2441,6 +2465,7 @@ function enJuego(vends){
           <div class="note" style="margin-top:6px">Ranking con datos de Thalamus; desempate por Ix y después por % de combos. Premio: una moto para los 20 mejores distribuidores, que se sortea entre los vendedores que mejor trabajen el plan.</div>
         </div></details>`; })()}
     ${S.sup==='Lucy'?'':almSeccion(vends)}
+    ${promoSemSeccion(vends, S.sup==='Lucy'?4:5)}
   </div>`;
 }
 
