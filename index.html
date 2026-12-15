@@ -529,7 +529,7 @@ function render(){
   const ritmoMsg = pctV>=esperado ? `<span class="c-good">Vas adelante del ritmo (esperado a hoy ${Math.round(esperado*100)}%)</span>`
                                   : `<span class="c-bad">Vas atrás del ritmo (esperado a hoy ${Math.round(esperado*100)}%)</span>`;
 
-  const covs = (DATA.cobertura&&DATA.cobertura.planes||[]).map(pl=>{ const x=pl.porVendedor.find(y=>y.cod===v.cod); if(!x||!x.objetivo) return null; const val=x.meses[P.mes]||0; const pr=esperado>0?val/esperado:val; return {n:pl.id==='pilas'?'Pilas Philco':'Sachets H&S',val,obj:x.objetivo,r:pr/x.objetivo,p:val/x.objetivo}; }).filter(Boolean);
+  const covs = (DATA.cobertura&&DATA.cobertura.planes||[]).map(pl=>{ const x=pl.porVendedor.find(y=>y.cod===v.cod); if(!x||!x.objetivo) return null; const val=x.meses[P.mes]||0; const pr=esperado>0?val/esperado:val; const pfp=pl.id==='pilas'?((pfpPlanV(v.cod,fecha)||pfpPlanV(v.cod,hoy)||[]).find(y=>y.k==='P')||null):null; return {n:pl.id==='pilas'?'Pilas Philco':'Sachets H&S',val,obj:x.objetivo,r:pr/x.objetivo,p:val/x.objetivo,pfp}; }).filter(Boolean);
 
   const cartera = P.clientes.filter(c=>c.v===v.cod && !esDupKaf(c));
   const compradores = cartera.filter(c=>c.mes>0).length;
@@ -563,7 +563,7 @@ function render(){
     ${cartelesNoVenta(ventaDiaria(new Set([v.cod])),true)}
 
     ${covs.length?`<div class="sec"><h2>Cobertura</h2><span class="upd">clientes con compra en ${mesN}</span></div>
-    <div class="grid2">${covs.map(c=>`<div class="card"><div class="lab">${c.n}</div><div class="mid c-${sem(c.r)}">${c.val} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${c.obj}</small></div>${bar(c.p,sem(c.r),esperado,'')}<div class="note">${c.val>=c.obj?'¡Cumplido!':'te faltan <b>'+(c.obj-c.val)+'</b>'}</div></div>`).join('')}</div>
+    <div class="grid2">${covs.map(c=>`<div class="card"><div class="lab">${c.n}</div><div class="mid c-${sem(c.r)}">${c.val} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${c.obj}</small></div>${bar(c.p,sem(c.r),esperado,'')}<div class="note">${c.pfp?'<b>Este mes</b> (para el premio): ':''}${c.val>=c.obj?'¡Cumplido!':'te faltan <b>'+(c.obj-c.val)+'</b>'}</div>${c.pfp?`<div style="border-top:1px solid var(--line,#e5e7eb);margin-top:8px;padding-top:6px"><div class="lab">Clientes nuevos en el trimestre (surtido)</div><div style="font-size:18px;font-weight:700" class="c-${c.pfp.falta?(c.pfp.av?'warn':'bad'):'good'}">${c.pfp.av} <small style="font-size:12px;color:var(--muted);font-weight:600">de ${c.pfp.m}</small></div><div class="note">${c.pfp.falta?'hoy sumá <b>'+c.pfp.dia+'</b>':'¡Cumplido!'} · vendele a quien no compró pilas desde octubre: <b>te suma en las dos</b></div></div>`:''}</div>`).join('')}</div>
     ${v.premio?`<div class="note" style="margin:6px 2px 0">Sin la cobertura de sachets y pilas el premio se cobra al 50%.</div>`:''}`:''}
 
     <div class="sec"><h2>${unaLista?'Mis clientes':'Mi ruta del '+diaN.toLowerCase()}</h2><span class="upd">${conTags.length} clientes</span></div>
