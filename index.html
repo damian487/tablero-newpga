@@ -509,7 +509,8 @@ function render(){
     else if(!(c.mes>0)) tags.push({t:'No compró en '+mesN,c:'t-red',o:0});
     (window.FOCOS[k(c.c)]||[]).forEach(t=>tags.push(t));
     { const cs=combosDelCli(c.c,fecha); if(cs.length) tags.push({t:txtCombos(cs),c:'t-red',o:-0.3}); }
-    if(c.falta&&c.falta.length) tags.push({t:'Le falta: '+c.falta.slice(0,3).join(', ')+(c.falta.length>3?' +'+(c.falta.length-3):''),c:'t-grey',o:4});
+    /* 15/12 Damián: "Le falta" solo Ropa y Pilas (foco surtido) y no si ya está el 🎯 Sumale */
+    { const fl=(c.falta||[]).filter(x=>x==='Ropa'||x==='Pilas'); if(fl.length&&!tags.some(t=>/Sumale/.test(t.t))) tags.push({t:'Le falta: '+fl.join(', '),c:'t-grey',o:4}); }
     tags.sort((a,b)=>a.o-b.o);
     const oport = tags.filter(t=>t.o>=0).length;
     return {...c, tags, oport, hoy:c.u===fecha||!!(e&&e.compro), otras, gps:e||null};
@@ -529,7 +530,7 @@ function render(){
   const ritmoMsg = pctV>=esperado ? `<span class="c-good">Vas adelante del ritmo (esperado a hoy ${Math.round(esperado*100)}%)</span>`
                                   : `<span class="c-bad">Vas atrás del ritmo (esperado a hoy ${Math.round(esperado*100)}%)</span>`;
 
-  const covs = (DATA.cobertura&&DATA.cobertura.planes||[]).map(pl=>{ const x=pl.porVendedor.find(y=>y.cod===v.cod); if(!x||!x.objetivo) return null; const val=x.meses[P.mes]||0; const pr=esperado>0?val/esperado:val; const pfp=pl.id==='pilas'?((pfpPlanV(v.cod,fecha)||pfpPlanV(v.cod,hoy)||[]).find(y=>y.k==='P')||null):null; return {n:pl.id==='pilas'?'Pilas Philco':'Sachets H&S',val,obj:x.objetivo,r:pr/x.objetivo,p:val/x.objetivo,pfp}; }).filter(Boolean);
+  const covs = (DATA.cobertura&&DATA.cobertura.planes||[]).map(pl=>{ const x=pl.porVendedor.find(y=>y.cod===v.cod); if(!x||!x.objetivo) return null; const val=x.meses[P.mes]||0; const pr=esperado>0?val/esperado:val; const pfp=pl.id==='pilas'?((pfpPlanV(v.cod,fecha)||pfpPlanV(v.cod,hoy)||[]).find(y=>y.k==='P')||null):null; return {n:pl.id==='pilas'?'Pilas':'Sachets H&S',val,obj:x.objetivo,r:pr/x.objetivo,p:val/x.objetivo,pfp}; }).filter(Boolean);
 
   const cartera = P.clientes.filter(c=>c.v===v.cod && !esDupKaf(c));
   const compradores = cartera.filter(c=>c.mes>0).length;
@@ -563,7 +564,7 @@ function render(){
     ${cartelesNoVenta(ventaDiaria(new Set([v.cod])),true)}
 
     ${covs.length?`<div class="sec"><h2>Cobertura</h2><span class="upd">clientes con compra en ${mesN}</span></div>
-    <div class="grid2">${covs.map(c=>`<div class="card"><div class="lab">${c.n}</div><div class="mid c-${sem(c.r)}">${c.val} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${c.obj}</small></div>${bar(c.p,sem(c.r),esperado,'')}<div class="note">${c.pfp?'<b>Este mes</b> (para el premio): ':''}${c.val>=c.obj?'¡Cumplido!':'te faltan <b>'+(c.obj-c.val)+'</b>'}</div>${c.pfp?`<div style="border-top:1px solid var(--line,#e5e7eb);margin-top:8px;padding-top:6px"><div class="lab">Clientes nuevos en el trimestre (surtido)</div><div style="font-size:18px;font-weight:700" class="c-${c.pfp.falta?(c.pfp.av?'warn':'bad'):'good'}">${c.pfp.av} <small style="font-size:12px;color:var(--muted);font-weight:600">de ${c.pfp.m}</small></div><div class="note">${c.pfp.falta?'hoy sumá <b>'+c.pfp.dia+'</b>':'¡Cumplido!'} · vendele a quien no compró pilas desde octubre: <b>te suma en las dos</b></div></div>`:''}</div>`).join('')}</div>
+    <div class="grid2">${covs.map(c=>`<div class="card"><div class="lab">${c.n}</div>${c.pfp?'<div style="font-size:12px;font-weight:700;margin-top:4px">Para el premio (diciembre)</div>':''}<div class="mid c-${sem(c.r)}">${c.val} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${c.obj}</small></div>${bar(c.p,sem(c.r),esperado,'')}<div class="note">${c.val>=c.obj?'¡Cumplido!':'te faltan <b>'+(c.obj-c.val)+'</b>'}</div>${c.pfp?`<div style="border-top:1px solid var(--line,#e5e7eb);margin-top:8px;padding-top:6px"><div style="font-size:12px;font-weight:700">Para el surtido (clientes nuevos)</div><div class="note" style="margin:0">no compraron pilas desde octubre</div><div style="font-size:18px;font-weight:700" class="c-${c.pfp.falta?(c.pfp.av?'warn':'bad'):'good'}">${c.pfp.av} <small style="font-size:12px;color:var(--muted);font-weight:600">de ${c.pfp.m}</small></div><div class="note">${c.pfp.falta?'hoy sumá <b>'+c.pfp.dia+'</b>':'¡Cumplido!'} · un cliente nuevo <b>te suma en las dos</b></div></div>`:''}</div>`).join('')}</div>
     ${v.premio?`<div class="note" style="margin:6px 2px 0">Sin la cobertura de sachets y pilas el premio se cobra al 50%.</div>`:''}`:''}
 
     <div class="sec"><h2>${unaLista?'Mis clientes':'Mi ruta del '+diaN.toLowerCase()}</h2><span class="upd">${conTags.length} clientes</span></div>
@@ -1036,7 +1037,7 @@ function minutoDeOro(v, conTags, fecha){
   const almC=hoyR.filter(esAlmC).sort((a,b)=>(b.m3||0)-(a.m3||0)).slice(0,6);
   const clave=[...almC, ...hoyR.filter(c=>!esAlmC(c)&&!c.hoy&&!(c.mes>0)).map(c=>({c,sc:(c.m3||0)+((window.FOCOS[k(c.c)]||[]).length?50000:0)+(c.otras?30000:0)})).sort((a,b)=>b.sc-a.sc).map(x=>x.c)].slice(0,Math.max(6,almC.length+3));
   const queOfrecer=c=>{ const f=(window.FOCOS[k(c.c)]||[])[0];
-    if(esAlmC(c)) return '🏪 Suma al Plan Almacenes (no compró P&G desde octubre): entrar con combo filos (½ cartel de PB3 + 1 cartel de Venus)'+(f&&!/filos|venus/i.test(f.t)?' · '+f.t:''); if(f) return f.t; if(c.falta&&c.falta.length) return 'Le falta: '+c.falta.slice(0,2).join(', '); if(c.otras) return 'Nos compra otras líneas: entrar con P&G'; return c.m3>0?'Reponer (compraba '+pesoC(c.m3)+'/mes)':'Presentar P&G'; };
+    if(esAlmC(c)) return '🏪 Suma al Plan Almacenes (no compró P&G desde octubre): entrar con combo filos (½ cartel de PB3 + 1 cartel de Venus)'+(f&&!/filos|venus/i.test(f.t)?' · '+f.t:''); if(f) return f.t; { const fl=(c.falta||[]).filter(x=>x==='Ropa'||x==='Pilas'); if(fl.length) return 'Le falta: '+fl.join(', '); } if(c.otras) return 'Nos compra otras líneas: entrar con P&G'; return c.m3>0?'Reponer (compraba '+pesoC(c.m3)+'/mes)':'Presentar P&G'; };
   /* 3) focos fijos: Combo Filos + Venus (UG2/PB3, cuenta para Conquista Filos dic-ene), Sachets H&S y Pilas (Damian 17/11, renombrado 30/11) */
   const FOCOS_DIA=[['Combo Filos + Venus',t=>t==='Venus'||(/^(Filos|Combo Filos)/.test(t)&&/UG2|PB3/.test(t)),'VENUS',['GILLETTE']],['Sachets H&S',t=>t==='Sachets H&S','HEAD AND SHOULDERS',[]],['Pilas',t=>t==='Pilas','PHILCO',[]]];
   const focos=FOCOS_DIA.map(([n,f,m,ex])=>({n,m,ex,c:hoyR.filter(c=>(window.FOCOS[k(c.c)]||[]).some(t=>f(t.t))).length}));
