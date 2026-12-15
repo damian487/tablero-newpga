@@ -1773,12 +1773,12 @@ function plan700(){
 /* 9/12 Damian: status OFICIAL de P&G (mail de Joaquin Guerrico). Se carga a mano con cada status.
    Lo que se muestra = oficial + lo que sumo el tablero desde ese dia (tablero hoy - tablero el dia del status),
    asi coincide con lo que paga P&G y igual se ve el avance diario. base = valores del tablero el dia del status. */
-const PFP_OFICIAL = { fecha:'2026-12-09', fuente:'status de Joaquín Guerrico (P&G)',
-  sellOut:{ 'AFEITADO Y CUIDADO DE LA BARBA':[2.49,1.3382], 'CUIDADO DEL CABELLO':[2.19,1.8567], 'CUIDADO DE LA ROPA':[0.35,0.2941], 'CUIDADO FEMENINO':[0.32,0.2681],
-            'CUIDADO DEL BEBE':[0.30,0.2509], 'CUIDADO ORAL':[0.09,0.0899], 'DESODORANTES':[0.08,0.0611], 'PILAS Y BATERIAS':[0.06,0.051] },
-  canales:{ Autoservicios:[470,458], Almacenes:[275,274], Kioscos:[230,236] },
-  surtido:{ 'AFEITADO Y CUIDADO DE LA BARBA':[550,553], 'CUIDADO DE LA ROPA':[200,199], 'CUIDADO DEL BEBE':[159,147], 'CUIDADO DEL CABELLO':[438,421],
-            'CUIDADO FEMENINO':[198,197], 'CUIDADO ORAL':[122,117], 'DESODORANTES':[79,79], 'PILAS Y BATERIAS':[63,57] } };
+const PFP_OFICIAL = { fecha:'2026-12-14', fuente:'status de Joaquín Guerrico (P&G), datos al sáb 12/12',
+  sellOut:{ 'AFEITADO Y CUIDADO DE LA BARBA':[2.87,1.418], 'CUIDADO DEL CABELLO':[2.49,1.965], 'CUIDADO DE LA ROPA':[0.38,0.306], 'CUIDADO FEMENINO':[0.36,0.281],
+            'CUIDADO DEL BEBE':[0.34,0.257], 'CUIDADO ORAL':[0.09,0.090], 'DESODORANTES':[0.09,0.062], 'PILAS Y BATERIAS':[0.07,0.055] },
+  canales:{ Autoservicios:[475,462], Almacenes:[288,282], Kioscos:[234,247] },
+  surtido:{ 'AFEITADO Y CUIDADO DE LA BARBA':[570,567], 'CUIDADO DE LA ROPA':[208,206], 'CUIDADO DEL BEBE':[164,170], 'CUIDADO DEL CABELLO':[449,457],
+            'CUIDADO FEMENINO':[204,203], 'CUIDADO ORAL':[123,122], 'DESODORANTES':[82,81], 'PILAS Y BATERIAS':[65,58] } };
 function pfpConOficial(A){
   const O=PFP_OFICIAL; if(!O||!A) return A;
   const r4=x=>Math.round(x*10000)/10000, pc=(r,o)=>o>0?Math.round(1000*r/o)/10:0;
