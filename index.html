@@ -375,13 +375,14 @@ const barH = (p,s,mark,markLbl)=>`<div class="bar"><div class="fill b-${s}" styl
    - actualizado 09-12-2026" (a = almacenes nuevos, R/F/P = clientes nuevos en Ropa/Femenino/Pilas); b = cuantos tenia en lista
    el 9/12. u = autoservicios nuevos (9/12, pedido de Damian: margen sobre el objetivo de P&G, ~40 repartidos por candidatos).
    Avance = clientes nuevos del trimestre que compraron desde el 10/12 (obj.nuevos). */
-const PFP_PLAN={"desde":"2026-12-10","hasta":"2026-12-30","v":{"1":{"m":{"a":19,"R":6,"F":15,"P":10,"u":3},"b":{"a":35,"R":43,"F":49,"P":51,"u":30}},"2":{"m":{"a":26,"R":6,"F":13,"P":10,"u":3},"b":{"a":49,"R":43,"F":42,"P":51,"u":30}},"3":{"m":{"a":28,"R":4,"F":6,"P":5,"u":4},"b":{"a":52,"R":22,"F":18,"P":25,"u":39}},"4":{"m":{"a":34,"R":6,"F":13,"P":9,"u":4},"b":{"a":60,"R":39,"F":38,"P":43,"u":44}},"5":{"m":{"a":27,"R":6,"F":13,"P":9,"u":4},"b":{"a":49,"R":37,"F":40,"P":43,"u":43}},"6":{"m":{"a":26,"R":8,"F":15,"P":11,"u":4},"b":{"a":52,"R":47,"F":45,"P":54,"u":46}},"7":{"m":{"a":24,"R":6,"F":11,"P":6,"u":3},"b":{"a":42,"R":35,"F":33,"P":30,"u":35}},"8":{"m":{"a":18,"R":2,"F":4,"P":3,"u":4},"b":{"a":31,"R":13,"F":11,"P":16,"u":43}},"9":{"m":{"a":27,"R":4,"F":9,"P":6,"u":5},"b":{"a":46,"R":24,"F":27,"P":28,"u":52}},"10":{"m":{"a":19,"R":5,"F":10,"P":7,"u":4},"b":{"a":34,"R":31,"F":29,"P":34,"u":49}},"24":{"m":{"a":0,"R":8,"F":18,"P":15,"u":1},"b":{"a":0,"R":47,"F":50,"P":70,"u":9}},"25":{"m":{"a":0,"R":7,"F":12,"P":14,"u":1},"b":{"a":0,"R":40,"F":35,"P":63,"u":11}},"26":{"m":{"a":0,"R":8,"F":18,"P":16,"u":1},"b":{"a":0,"R":50,"F":51,"P":72,"u":2}},"27":{"m":{"a":0,"R":5,"F":11,"P":12,"u":2},"b":{"a":0,"R":30,"F":31,"P":56,"u":18}}}};
+/* 15/12 Damián: surtido se juega en ROPA + PILAS (Femenino fuera). m.R/m.P = lo que ya trajo desde el 10/12 + reparto de 60 Ropa / 113 Pilas (falta 50/94 + colchón 20%) según clientes de su lista a los que les falta la categoría. */
+const PFP_PLAN={"desde":"2026-12-10","hasta":"2026-12-30","v":{"1":{"m":{"a":19,"R":6,"F":0,"P":9,"u":3},"b":{"a":35,"R":43,"F":49,"P":51,"u":30}},"2":{"m":{"a":26,"R":5,"F":0,"P":9,"u":3},"b":{"a":49,"R":43,"F":42,"P":51,"u":30}},"3":{"m":{"a":28,"R":3,"F":0,"P":6,"u":4},"b":{"a":52,"R":22,"F":18,"P":25,"u":39}},"4":{"m":{"a":34,"R":5,"F":0,"P":8,"u":4},"b":{"a":60,"R":39,"F":38,"P":43,"u":44}},"5":{"m":{"a":27,"R":5,"F":0,"P":10,"u":4},"b":{"a":49,"R":37,"F":40,"P":43,"u":43}},"6":{"m":{"a":26,"R":7,"F":0,"P":11,"u":4},"b":{"a":52,"R":47,"F":45,"P":54,"u":46}},"7":{"m":{"a":24,"R":5,"F":0,"P":6,"u":3},"b":{"a":42,"R":35,"F":33,"P":30,"u":35}},"8":{"m":{"a":18,"R":2,"F":0,"P":4,"u":4},"b":{"a":31,"R":13,"F":11,"P":16,"u":43}},"9":{"m":{"a":27,"R":4,"F":0,"P":5,"u":5},"b":{"a":46,"R":24,"F":27,"P":28,"u":52}},"10":{"m":{"a":19,"R":4,"F":0,"P":7,"u":4},"b":{"a":34,"R":31,"F":29,"P":34,"u":49}},"24":{"m":{"a":0,"R":5,"F":0,"P":14,"u":1},"b":{"a":0,"R":47,"F":50,"P":70,"u":9}},"25":{"m":{"a":0,"R":9,"F":0,"P":13,"u":1},"b":{"a":0,"R":40,"F":35,"P":63,"u":11}},"26":{"m":{"a":0,"R":7,"F":0,"P":16,"u":1},"b":{"a":0,"R":50,"F":51,"P":72,"u":2}},"27":{"m":{"a":0,"R":5,"F":0,"P":12,"u":2},"b":{"a":0,"R":30,"F":31,"P":56,"u":18}}}};
 const PFP_CN={R:'Ropa',F:'Femenino',P:'Pilas'};
 /* valor de venta de cada accion (mediana de una linea en almacenes, nov-26): Downy 350/500 ≈ $8.900, Always ≈ $11.200, Pilas AAA/AA x8 ≈ $5.600 */
-const PFP_VAL={R:8900,F:11200,P:5600}; PFP_VAL.u=PFP_VAL.R+PFP_VAL.F+PFP_VAL.P;
+const PFP_VAL={R:8900,F:11200,P:5600}; PFP_VAL.u=PFP_VAL.R+PFP_VAL.P;
 /* 10/12 (Damian): en almacenes el pedido de entrada es FILOS (lo que mas compra el canal: Venus cartel 141 clientes, PB2 134, PB3 85 en 3 meses);
    combo PB2 o PB3 + Venus (1/2 cartel) ~ $22.000. Suma a Almacenes PFP, Conquista Filos, Plan 700 y Mix Afeitado. Downy/Always/Pilas quedan para autoservicios. */
-PFP_VAL.a=22000; const ENTRADA_ALM='combo filos (½ cartel de PB2 o PB3 + 1 cartel de Venus) y lo que puedas sumar de Downy, Always o Pilas';
+PFP_VAL.a=22000; const ENTRADA_ALM='combo filos (½ cartel de PB2 o PB3 + 1 cartel de Venus) y lo que puedas sumar de Downy o Pilas';
 const PFP_PROD={R:'Downy 350/500',F:'Always',P:'Pilas AAA/AA'};
 function pfpObj(D){ D=D||DATA; return (D.pfpAvance&&D.pfpAvance.obj)||null; }
 function habDesde(f,hasta){ let n=0; for(let d=f; d<=hasta; d=sumaDia(d,1)){ const w=new Date(d+'T12:00:00Z').getUTCDay(); if(SABADOS_HAB.includes(d)||(w!==0&&w!==6&&!FERIADOS_SRV.includes(d))) n++; } return Math.max(1,n); }
@@ -412,9 +413,9 @@ function indexarFocos(D){
   ((D&&D.planDia&&D.planDia.clientes)||[]).forEach(c=>{ if(c.falta&&!/autoserv/i.test(c.canal||'')) c.falta=c.falta.filter(x=>x!=='Pañales'); });
   const I = {}; const add=(c,t)=>{ c=k(c); if(!c) return; (I[c]=I[c]||[]).push(t); };
   { const O=pfpObj(D); if(O){ /* 9/12: objetivos PFP del cierre del trimestre */
-    (O.au||[]).forEach(x=>add(x[0],{t:(x[2]?'🎯 Recuperar autoservicio (compraba P&G)':'🎯 Abrir autoservicio con P&G')+': pedido de entrada Downy + Always + Pilas ≈ '+pesoC(PFP_VAL.u),c:'t-amber',o:0.5}));
+    (O.au||[]).forEach(x=>add(x[0],{t:(x[2]?'🎯 Recuperar autoservicio (compraba P&G)':'🎯 Abrir autoservicio con P&G')+': pedido de entrada Downy + Pilas ≈ '+pesoC(PFP_VAL.u),c:'t-amber',o:0.5}));
     O.alm.forEach(x=>add(x[0],{t:(x[2]?'🎯 Recuperar (compraba P&G)':'🎯 Abrir con P&G')+': entrar con '+ENTRADA_ALM+' ≈ '+pesoC(PFP_VAL.a),c:'t-amber',o:0.5}));
-    O.sur.forEach(x=>add(x[0],{t:'🎯 Sumale '+[...x[2]].map(ch=>PFP_PROD[ch]+(x[3].includes(ch)?' (lo compraba)':'')).join(' · '),c:'t-green',o:1.5})); } }
+    O.sur.forEach(x=>{ const ks=[...x[2]].filter(ch=>ch!=='F'); if(ks.length) add(x[0],{t:'🎯 Sumale '+ks.map(ch=>PFP_PROD[ch]+(x[3].includes(ch)?' (lo compraba)':'')).join(' · '),c:'t-green',o:1.5}); }); } }
   const cov = D.cobertura;
   if(cov&&cov.planes) cov.planes.forEach(pl=>(pl.pendientes||[]).forEach(x=>add(x.cliente,{t:pl.id==='pilas'?'Pilas':'Sachets H&S',c:'t-blue',o:3})));
   const ven = D.venus;
@@ -757,15 +758,15 @@ function renderDia(){
       const cel=(d,k)=>{ const x=d.find(y=>y.k===k); if(!x) return '<td class="n">—</td>'; const t=x.trajo.length; return `<td class="n"><b class="c-${t>=x.nec?'good':t?'warn':'bad'}">${t}</b> <span class="note" style="margin:0">/ ${x.nec}</span></td>`; };
       const tot=k=>vs.reduce((s,x)=>{ const y=x.d.find(z=>z.k===k); return [s[0]+(y?y.trajo.length:0),s[1]+(y?y.nec:0)]; },[0,0]);
       return `<div class="sec"><h2>Clientes que suman</h2><span class="upd">${fdate(f)} · trajo / necesitaba</span></div>
-      <div class="card"><table><thead><tr><th>Vendedor</th>${['a','u','R','F','P'].map(k=>`<th class="n">${NK[k]}</th>`).join('')}</tr></thead><tbody>
-        ${vs.map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td>${['a','u','R','F','P'].map(k=>cel(x.d,k)).join('')}</tr>`).join('')}
-        ${vs.length>1?`<tr class="me"><td>Total</td>${['a','u','R','F','P'].map(k=>{ const [t,n]=tot(k); return `<td class="n">${t} / ${n}</td>`; }).join('')}</tr>`:''}
+      <div class="card"><table><thead><tr><th>Vendedor</th>${['a','u','R','P'].map(k=>`<th class="n">${NK[k]}</th>`).join('')}</tr></thead><tbody>
+        ${vs.map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td>${['a','u','R','P'].map(k=>cel(x.d,k)).join('')}</tr>`).join('')}
+        ${vs.length>1?`<tr class="me"><td>Total</td>${['a','u','R','P'].map(k=>{ const [t,n]=tot(k); return `<td class="n">${t} / ${n}</td>`; }).join('')}</tr>`:''}
       </tbody></table>
       ${(()=>{ const det=vs.filter(x=>x.d.some(y=>y.trajo.length)); return det.length?`<details style="margin-top:8px"><summary class="note" style="margin:0">Ver qué clientes trajo cada uno</summary>${det.map(x=>`<div class="note" style="margin:6px 0 0"><b>${esc(nombreV(x.v.nombre))}</b>: ${x.d.filter(y=>y.trajo.length).map(y=>`${NK[y.k]}: ${y.trajo.map(c=>esc(c+' '+(rsC[c]||''))).join(', ')}`).join(' · ')}</div>`).join('')}</details>`:''; })()}
       ${(()=>{ const ac=vs.map(x=>({v:x.v,p:pfpPlanV(x.v.cod,f)})).filter(x=>x.p&&x.p.length); if(!ac.length) return '';
         const c2=(p,k)=>{ const x=p.find(y=>y.k===k); if(!x) return '<td class="n">—</td>'; return `<td class="n"><b class="${x.av>=x.m?'c-good':''}">${x.av}</b> <span class="note" style="margin:0">/ ${x.m}</span></td>`; };
-        return `<div class="lab" style="margin-top:12px">Acumulado desde el 10/12 (lleva / meta de diciembre)</div><table><thead><tr><th>Vendedor</th>${['a','u','R','F','P'].map(k=>`<th class="n">${NK[k]}</th>`).join('')}</tr></thead><tbody>
-          ${ac.map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td>${['a','u','R','F','P'].map(k=>c2(x.p,k)).join('')}</tr>`).join('')}</tbody></table>
+        return `<div class="lab" style="margin-top:12px">Acumulado desde el 10/12 (lleva / meta de diciembre)</div><table><thead><tr><th>Vendedor</th>${['a','u','R','P'].map(k=>`<th class="n">${NK[k]}</th>`).join('')}</tr></thead><tbody>
+          ${ac.map(x=>`<tr><td>${esc(nombreV(x.v.nombre))}</td>${['a','u','R','P'].map(k=>c2(x.p,k)).join('')}</tr>`).join('')}</tbody></table>
           <div class="note" style="margin-top:3px">Este seguimiento ya no lo ve el vendedor: en su Minuto de oro tiene el aviso del Plan Almacenes. La meta de almacenes que manda es la del Plan Almacenes (cierre Oct-Dic), en "Qué está en juego".</div>`; })()}
       <div class="note">Necesitaba = lo que le faltaba de su meta de diciembre al empezar el día, repartido en los días que quedaban. Trajo = clientes nuevos para el trimestre (primera compra desde el 1/10) que le compraron ese día: almacenes con cualquier P&G, y Downy, Always o Pilas en Autoservicios y Almacenes.</div></div>`; })()}
     <div class="sec"><h2>Ver detalle</h2></div>
@@ -1014,7 +1015,7 @@ function almBanner(v, fecha, ruta){
       return `<div style="margin-top:4px;padding-top:4px;border-top:1px dashed rgba(0,0,0,.15)">Desde el 11/12 vendiste P&G a <b>${V.suman.length+V.no.length}</b> ${V.suman.length+V.no.length===1?'almacén':'almacenes'}:
         ${V.suman.length?`<div>✅ <b>Suman (${V.suman.length})</b>: ${V.suman.map(nm).join(' · ')}</div>`:''}
         ${V.no.length?`<div>❌ <b>No suman (${V.no.length})</b>, ya compraban P&G desde octubre: ${V.no.map(nm).join(' · ')}</div>`:''}</div>`; })()}
-    <div style="margin-top:2px;font-size:12px;opacity:.8">Con 1 producto P&G ya cuenta: combo filos (½ cartel de PB3 + 1 cartel de Venus) y lo que puedas de Downy, Always o Pilas.</div>
+    <div style="margin-top:2px;font-size:12px;opacity:.8">Con 1 producto P&G ya cuenta: combo filos (½ cartel de PB3 + 1 cartel de Venus) y lo que puedas de Downy o Pilas.</div>
     ${almLista(v, fecha)}${almListaNo(v, fecha)}</div>`;
 }
 function minutoDeOro(v, conTags, fecha){
@@ -1802,7 +1803,8 @@ function pfpComoVamos(){
   const su=(A.surtido||[]).slice().sort((a,b)=>(b.alcanzado-a.alcanzado)||(b.pctAlcance-a.pctAlcance));
   const suOk=A.surtidoCategoriasAlcanzadas!=null?A.surtidoCategoriasAlcanzadas:su.filter(c=>c.alcanzado).length;
   const prox=suOk<4?4:suOk<6?6:suOk<7?7:null;
-  const cand=prox?su.filter(c=>!c.alcanzado).slice(0,prox-suOk):[];
+  const FOCO_SUR=['CUIDADO DE LA ROPA','PILAS Y BATERIAS']; /* 15/12 Damián: Ropa + Pilas */
+  const cand=prox?su.filter(c=>!c.alcanzado).sort((a,b)=>(FOCO_SUR.includes(b.categoria)-FOCO_SUR.includes(a.categoria))||(b.pctAlcance-a.pctAlcance)).slice(0,prox-suOk):[];
   const fila=(n,real,obj,p,falta,dia,ft)=>`<tr><td>${n}</td><td class="n">${real} / ${obj}</td><td class="n c-${col(p/100)}">${Math.round(p)}%</td><td class="n">${falta>0?`${ft||AR.format(falta)} <span class="note" style="margin:0">(${dia}/día)</span>`:'<span class="c-good">✓</span>'}</td></tr>`;
   const th=(a,u)=>`<thead><tr><th>${a}</th><th class="n">Real / Obj.</th><th class="n">%</th><th class="n">Falta ${u}</th></tr></thead>`;
   return `<div class="sec"><h2>PFP Red GANA</h2><span class="upd">${A.oficial?`P&G al ${fdate(A.oficial.fecha)} + tablero · `:''}trimestre al ${Math.round(esp*100)}% · quedan ${dR} días</span></div>
@@ -1818,9 +1820,9 @@ function pfpComoVamos(){
   ${(()=>{ const f=(DATA.planDia||{}).hoy||hoyStr(); const vs=Object.keys(PFP_PLAN.v).map(cod=>({cod,pp:pfpPlanV(cod,f)})).filter(x=>x.pp&&x.pp.length); if(!vs.length) return '';
     const cel=(pp,k)=>{ const x=pp.find(y=>y.k===k); return x?`<span class="c-${x.falta?(x.av?'warn':'bad'):'good'}">${x.av}/${x.m}</span>`:'—'; };
     return `<details class="card" open><summary>Plan diario por vendedor <span class="sm">clientes nuevos desde el 10/12 · avance / meta</span></summary><div class="in"><table>
-      <thead><tr><th>Vendedor</th><th class="n">Almacenes</th><th class="n">Autoserv.</th><th class="n">Ropa</th><th class="n">Femenino</th><th class="n">Pilas</th></tr></thead><tbody>
-      ${vs.map(x=>{ const vv=(DATA.planDia.vendedores||[]).find(y=>String(y.cod)===x.cod)||{}; return `<tr><td>${esc(nombreV(vv.nombre||x.cod))}</td><td class="n">${cel(x.pp,'a')}</td><td class="n">${cel(x.pp,'u')}</td><td class="n">${cel(x.pp,'R')}</td><td class="n">${cel(x.pp,'F')}</td><td class="n">${cel(x.pp,'P')}</td></tr>`; }).join('')}
-      ${(()=>{ const t=k=>vs.reduce((s,x)=>{ const y=x.pp.find(z=>z.k===k); return [s[0]+(y?y.av:0),s[1]+(y?y.m:0)]; },[0,0]); return `<tr class="me"><td>Total</td>${['a','u','R','F','P'].map(k=>{ const [a,m]=t(k); return `<td class="n">${a}/${m}</td>`; }).join('')}</tr>`; })()}
+      <thead><tr><th>Vendedor</th><th class="n">Almacenes</th><th class="n">Autoserv.</th><th class="n">Ropa</th><th class="n">Pilas</th></tr></thead><tbody>
+      ${vs.map(x=>{ const vv=(DATA.planDia.vendedores||[]).find(y=>String(y.cod)===x.cod)||{}; return `<tr><td>${esc(nombreV(vv.nombre||x.cod))}</td><td class="n">${cel(x.pp,'a')}</td><td class="n">${cel(x.pp,'u')}</td><td class="n">${cel(x.pp,'R')}</td><td class="n">${cel(x.pp,'P')}</td></tr>`; }).join('')}
+      ${(()=>{ const t=k=>vs.reduce((s,x)=>{ const y=x.pp.find(z=>z.k===k); return [s[0]+(y?y.av:0),s[1]+(y?y.m:0)]; },[0,0]); return `<tr class="me"><td>Total</td>${['a','u','R','P'].map(k=>{ const [a,m]=t(k); return `<td class="n">${a}/${m}</td>`; }).join('')}</tr>`; })()}
     </tbody></table><div class="note">Metas del "Plan PFP cierre trimestre" (9/12): lo que falta para el PFP más un margen, repartido según los clientes de cada ruta. Cada cliente nuevo cuenta una sola vez.</div></div></details>`; })()}
   <details class="card"><summary>Surtido <span class="sm">clientes por categoría · 4 de 8 = 50% · 6 = 75% · 7 u 8 = 100%</span></summary><div class="in"><table>${th('Categoría','clientes')}<tbody>
     ${su.map(c=>fila(esc(cat(c.categoria)),AR.format(c.real),AR.format(c.objetivo),c.pctAlcance,Math.max(0,c.objetivo-c.real),xd(c.objetivo-c.real))).join('')}
