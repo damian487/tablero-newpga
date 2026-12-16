@@ -512,7 +512,7 @@ function render(){
   /* clientes de la ruta del día elegido */
   /* Mayorista (Martín, 51): una sola lista con toda su cartera, sin elegir día (Damián 16/11) */
   const unaLista = v.grupo==='Mayorista';
-  const ruta = P.clientes.filter(c=>c.v===v.cod && (unaLista || ((c.d||'').split(' ').includes(S.dia) && esVisita(c.fr,c.pv,fecha))));
+  const ruta = P.clientes.filter(c=>c.v===v.cod && (unaLista || ((c.d||'').split(' ').includes(diaRuta(fecha)) && esVisita(c.fr,c.pv,fecha))));
   /* GPS del día (solo para hoy): estado de cada cliente según Axum + venta del día */
   const g = fecha===hoy ? gpsVend(v.cod, fecha) : null;
   const est = gpsEstados(g||null);
