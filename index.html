@@ -321,7 +321,16 @@ const RUTA_CORRIDA_F = {'2026-12-12':'2026-12-14','2026-12-14':'2026-12-15','202
 /* 16/12: desde el 15/12 Administración mueve los clientes de día EN GESCOM (los del jueves figuran el miércoles, etc.).
    En esos días hábiles el tablero sigue a Gescom: ruta = día del calendario (lo que ve el vendedor en Gescom), sin volver a correrla. */
 const GESCOM_CORRE_DESDE='2026-12-15';
-function gescomMueve(f){ if(!RUTA_CORRIDA[f]||f<GESCOM_CORRE_DESDE) return false; const w=new Date(f+'T12:00:00Z').getUTCDay(); return w>=1&&w<=5; }
+/* 16/12 (tarde): Administración mueve los clientes en Gescom recién para el día que llega (el 16/12 ya estaban los del jueves en miércoles,
+   pero los del viernes todavía no en jueves). Se detecta con los datos: un día cuenta como "movido en Gescom" si hay 10 o más clientes
+   cuya primera visita cae en el día de la corrida y que en Gescom figuran en el día del calendario. Si no, se usa la corrida como antes. */
+let _GM=null, _GMsrc=null;
+function gescomMueve(f){ if(!RUTA_CORRIDA[f]||f<GESCOM_CORRE_DESDE) return false; const w=new Date(f+'T12:00:00Z').getUTCDay(); if(w<1||w>5) return false;
+  const cl=(typeof DATA!=='undefined'&&DATA&&DATA.planDia&&DATA.planDia.clientes)||null; if(!cl) return false;
+  if(_GMsrc!==cl){ _GMsrc=cl; _GM={}; const W=['Do','Lu','Ma','Mi','Ju','Vi','Sa'];
+    Object.keys(RUTA_CORRIDA).forEach(x=>{ const cal=W[new Date(x+'T12:00:00Z').getUTCDay()], cor=RUTA_CORRIDA[x]; if(cal===cor) return;
+      _GM[x]=cl.filter(c=>c.pv&&W[new Date(c.pv+'T12:00:00Z').getUTCDay()]===cor&&(c.d||'').split(' ').includes(cal)).length>=10; }); }
+  return !!_GM[f]; }
 function diaCal(f){ return ['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00Z').getUTCDay()]; }
 function diaRuta(f){ if(gescomMueve(f)) return diaCal(f); if(RUTA_CORRIDA[f]) return RUTA_CORRIDA[f]; return SABADOS_HAB.includes(f)?'Lu':['Do','Lu','Ma','Mi','Ju','Vi','Sa'][new Date(f+'T12:00:00').getDay()]; }
 function fechaRuta(f){ if(RUTA_CORRIDA_F[f]) return RUTA_CORRIDA_F[f]; if(!SABADOS_HAB.includes(f)) return f; const d=new Date(f+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()-5); return d.toISOString().slice(0,10); }
