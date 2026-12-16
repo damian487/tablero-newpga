@@ -435,6 +435,7 @@ function indexarFocos(D){
 /* ---------- arranque ---------- */
 /* 4/12 (Damian): "planificados" = ruta REAL de cada fecha con las rutas vivas de Gescom (planDia),
    la misma cuenta que "Ruta de hoy" y el mapa. Mensuales/quincenales solo la semana que les toca. */
+function sinEfect(f){ return typeof RUTA_CORRIDA!=='undefined' && !!RUTA_CORRIDA[f]; }
 function ajustarRuta(D){
   try{
     /* 12/12: los clientes de doble visita (Lu Ju / Ma Vi) llegaban 2 veces (misma fila) -> se mostraban repetidos en el plan del dia */
@@ -442,6 +443,8 @@ function ajustarRuta(D){
     const cl=(D.planDia&&D.planDia.clientes)||[], RD=D.reporteDiario||{}; if(!cl.length) return D;
     const idx={}; cl.forEach(c=>(c.d||'').split(' ').forEach(dc=>{ if(!dc) return; const k=c.v+'|'+dc; (idx[k]=idx[k]||[]).push(c); }));
     Object.keys(RD).forEach(f=>{ const R=RD[f]; if(!R||!R.porVendedor) return;
+      /* 16/12 Damián: en la semana corrida Gescom mueve los clientes de día y la ruta planificada no es confiable -> sin efectividad hasta volver a la semana normal */
+      if(sinEfect(f)){ R.porVendedor.forEach(x=>{ x.planificados=0; x.efectividad=null; }); (R.porSupervisor||[]).forEach(x=>{ x.planificados=0; x.efectividad=null; }); if(R.kpis){ R.kpis.planificados=0; R.kpis.efectividad=null; } return; }
       const dc=diaRuta(f);
       const sup={};
       R.porVendedor.forEach(x=>{ const l=idx[String(x.cod)+'|'+dc]; if(l){ x.planificados=new Set(l.filter(c=>esVisita(c.fr,c.pv,f)).map(c=>c.c)).size; x.efectividad=x.planificados?Math.round(1000*x.efectivos/x.planificados)/10:0; }
@@ -747,7 +750,7 @@ function renderDia(){
     <div class="sec"><h2>Por equipo y vendedor</h2><span class="upd">⛔ = menos de $20.000</span></div>
     ${grupos.map(g=>{ const xs=vRows.filter(x=>x.supervisor===g).sort((a,b)=>b.ventaH-a.ventaH); const tv=xs.reduce((s,x)=>s+x.ventaH,0); const sp=(R.porSupervisor||[]).find(s=>s.supervisor===g)||{};
       return `<div class="card"><div class="row"><div><div class="lab">Equipo ${esc(titulo(g).split(' ')[0])}</div><div class="mid">${pesoC(tv)}</div></div>
-        <div style="text-align:right"><div class="note" style="margin:0">efectividad</div><div class="mid ${sp.efectividad>=20?'c-good':sp.efectividad>=10?'c-warn':'c-bad'}">${sp.efectividad!=null?Math.round(sp.efectividad)+'%':'—'}</div></div></div>
+        <div style="text-align:right"><div class="note" style="margin:0">efectividad</div><div class="mid ${sp.efectividad==null?'':sp.efectividad>=20?'c-good':sp.efectividad>=10?'c-warn':'c-bad'}">${sp.efectividad!=null?Math.round(sp.efectividad)+'%':'<span style="font-size:12px;color:var(--muted)">semana corrida</span>'}</div></div></div>
         <div style="margin-top:6px">${xs.map(filaV).join('')}</div>
         <div class="note">${xs.filter(x=>x.ventaH<20000).length} de ${xs.length} sin venta este día</div></div>`; }).join('')}
 
@@ -1282,7 +1285,7 @@ function renderMapa(){
         <div class="note" style="line-height:1.8"><span style="color:#1f9d55;font-weight:800">●</span> compró · <span style="color:#ea7a2a;font-weight:800">●</span> entró sin pedido (3+ min) · <span style="color:#9fb0c4;font-weight:800">●</span> pasó de largo · <span style="color:#7b4fc9;font-weight:800">●</span> cliente del KAF en P&G (solo Pepsico) · numerados en orden de visita<br>${kd.length?`<span style="color:#6a3fb5;font-weight:700">🔁 ${kd.length} paradas en clientes que P&G lo atiende el KAF · ${kdMin} min dedicados solo a Pepsico</span><br>`:''}
         <span style="color:#2e7d32;font-weight:800">▼</span> <b>Inicio ${horaDe(k.desde)}</b> · <span style="color:#c62828;font-weight:800">▼</span> <b>${new Date().getHours()>=18?'Fin':'Última posición'} ${horaDe(k.hasta)}</b><br>
         ${(()=>{ const x=rutaSplit(S.mapV, gg); return x.ruta?`<div style="margin-top:6px;padding:8px 10px;background:var(--bg);border-radius:10px;line-height:1.7">
-            📍 <b>Ruta de hoy: ${x.ruta} clientes</b> · pasó por <b>${x.pasoR}</b> · entró en <b>${x.entR}</b> · <b>${x.pedR} con pedido</b> → efectividad <b>${Math.round(x.efect*100)}%</b> <span style="color:var(--muted)">(${x.sinVisita} de la ruta sin visitar)</span><br>
+            📍 <b>Ruta de hoy: ${x.ruta} clientes</b> · pasó por <b>${x.pasoR}</b> · entró en <b>${x.entR}</b> · <b>${x.pedR} con pedido</b> ${sinEfect(hoyStr())?'':`→ efectividad <b>${Math.round(x.efect*100)}%</b>`} <span style="color:var(--muted)">(${x.sinVisita} de la ruta sin visitar)</span><br>
             ↪️ <b>Fuera de la ruta de hoy: ${x.fuera}</b> · entró en <b>${x.entF}</b> · <b>${x.pedF} con pedido</b></div>`:''; })()}
         <span style="color:var(--muted)">Total del GPS: ${ps.length} clientes · ${n} paradas · ${conV.length+(gg.ventasSinGps||[]).length} con pedido · ${pesoC(vt)} · ${k.kmAprox||0} km</span></div>`;
       setTimeout(()=>map.invalidateSize(),60); return;
@@ -2087,7 +2090,7 @@ function diasMesVend(cod, mes){
     /* 3/12: la ruta REAL de esa fecha (respeta mensuales/quincenales), no todos los asignados a ese dia de la semana */
     const dc=diaRuta(f);
     const pl=new Set(((DATA.planDia||{}).clientes||[]).filter(c=>c.v===String(cod)&&(c.d||'').split(' ').includes(dc)&&esVisita(c.fr,c.pv,f)).map(c=>c.c)).size;
-    return {f, v:x.ventaBruta||0, ef:x.efectivos||0, pl:pl||x.planificados||0};
+    return {f, v:x.ventaBruta||0, ef:x.efectivos||0, pl:sinEfect(f)?0:(pl||x.planificados||0)};
   });
 }
 function renderFichaV(){
@@ -2541,7 +2544,7 @@ function renderSup(){
     ${enJuego(vends)}
     <div class="grid2">
       <div class="card"><div class="lab">Hoy${hhmm?' · '+hhmm+'hs':''}</div><div class="mid">${pesoC(hoyAgg.venta)}</div><div class="note">${fHoy?'ventas del '+fdate(fHoy):''}</div></div>
-      <div class="card"><div class="lab">Compraron hoy</div><div class="mid">${hoyAgg.ef} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${hoyAgg.pl}</small></div><div class="note">clientes de la ruta (${hoyAgg.pl?Math.round(hoyAgg.ef/hoyAgg.pl*100):0}%)</div></div>
+      <div class="card"><div class="lab">Compraron hoy</div><div class="mid">${hoyAgg.ef}${hoyAgg.pl?` <small style="font-size:13px;color:var(--muted);font-weight:600">de ${hoyAgg.pl}</small>`:''}</div><div class="note">${hoyAgg.pl?`clientes de la ruta (${Math.round(hoyAgg.ef/hoyAgg.pl*100)}%)`:'clientes (semana corrida: sin efectividad)'}</div></div>
     </div>
     ${covEq.length?`<div class="grid2" style="margin-top:10px">${covEq.map(c=>`<div class="card"><div class="lab">${c.n}</div><div class="mid c-${sem(c.r)}">${c.val} <small style="font-size:13px;color:var(--muted);font-weight:600">de ${c.o}</small></div>${barH(c.p,sem(c.r),esperado,'')}<div class="note">clientes del equipo en ${mesN}</div></div>`).join('')}</div>`:''}
 
@@ -2577,7 +2580,7 @@ function renderSup(){
         ${gv?(()=>{ const gg=gpsVend(v.cod,hoyStr()), x=gg?rutaSplit(v.cod,gg):null;
           if(!x||!x.ruta) return `<div class="note" style="margin-top:12px;background:var(--bg);border-radius:9px;padding:7px 9px">🛰️ Hoy: pasó <b>${gv.paso}</b> (de ${gv.cartera} de su ruta) · entró <b>${gv.entro}</b> · <b>${gv.conPedido} con pedido</b>${gv.ventaCalle?' · '+pesoC(gv.ventaCalle):''} · salió ${horaDe(gv.arranque)}${gv.sinVisita?` · <span class="c-bad">${gv.sinVisita} de la ruta sin visitar</span>`:''}</div>`;
           const s2=x.efect>=0.5?'good':(x.efect>=0.25?'warn':'bad');
-          return `<div class="note" style="margin-top:12px;background:var(--bg);border-radius:9px;padding:7px 9px;line-height:1.6">🛰️ <b>Ruta de hoy: ${x.ruta}</b> · pasó ${x.pasoR} · entró ${x.entR} · <b>${x.pedR} con pedido</b> → efectividad <b class="c-${s2}">${Math.round(x.efect*100)}%</b>${x.sinVisita?` · <span class="c-bad">${x.sinVisita} sin visitar</span>`:''}<br>
+          return `<div class="note" style="margin-top:12px;background:var(--bg);border-radius:9px;padding:7px 9px;line-height:1.6">🛰️ <b>Ruta de hoy: ${x.ruta}</b> · pasó ${x.pasoR} · entró ${x.entR} · <b>${x.pedR} con pedido</b> ${sinEfect(hoyStr())?'':`→ efectividad <b class="c-${s2}">${Math.round(x.efect*100)}%</b>`}${x.sinVisita?` · <span class="c-bad">${x.sinVisita} sin visitar</span>`:''}<br>
             ↪️ Fuera de ruta: ${x.fuera} (entró ${x.entF}${x.pedF?`, ${x.pedF} con pedido`:''}) · salió ${horaDe(gv.arranque)}${gv.ventaCalle?' · '+pesoC(gv.ventaCalle)+' en calle':''}${x.ruta&&!x.pasoR&&x.fuera?' · <span class="c-bad">⚠️ hoy no pasó por su ruta del día</span>':''}
             ${x.sinVisitaL&&x.sinVisitaL.length?`<details style="margin-top:6px"><summary class="c-bad" style="cursor:pointer;font-weight:700">Ver los ${x.sinVisitaL.length} sin visitar</summary>
               <table style="margin-top:6px"><thead><tr><th>Cliente</th><th class="n">Últ. compra</th><th class="n">Prom./mes</th></tr></thead><tbody>
