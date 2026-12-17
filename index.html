@@ -1734,8 +1734,24 @@ function renderPFPMSU(){
       }catch(_){ err.textContent='Clave incorrecta o sin conexión'; go.disabled=false; go.textContent='Ver PFP'; } };
     go.onclick=ver; inp.onkeydown=e=>{ if(e.key==='Enter') ver(); }; }
 }
+/* 17/12 Damian: tendencia de cierre del PFP = lo que hay + ritmo de los ultimos 14 dias (por dia habil) x dias habiles que quedan.
+   Sell-out: MSU por categoria y dia (DATA.msu.porRubroDia). Canales/Surtido: clientes NUEVOS para el trimestre por dia (pfp.nuevosDia). */
+function pfpCierre(A){
+  const hoy=(A&&A.hoy)||(DATA.meta&&DATA.meta.ultimaFecha)||hoyStr(), hasta=sumaDia(hoy,-1), desde=sumaDia(hoy,-14);
+  const hab=habDesde(desde,hasta), restan=Math.max(0,(A&&(A.diasRestan||A.diasRestanTrim))||0);
+  const msu={}; ((DATA.msu&&DATA.msu.porRubroDia)||[]).forEach(([k,v])=>{ const [c,f]=k.split('|'); if(f>=desde&&f<=hasta) msu[c]=(msu[c]||0)+v; });
+  const nd=(DATA.pfpAvance&&DATA.pfpAvance.nuevosDia)||(DATA.pfp&&DATA.pfp.nuevosDia)||null;
+  const cli=(t,g)=>{ if(!nd) return null; const x=nd[t+'|'+g]||{}; let n=0; for(const f in x) if(f>=desde&&f<=hasta) n+=x[f]; return n; };
+  return { hab, restan, ok:!!nd,
+    so:c=>c.realMSU+(msu[c.categoria]||0)/hab*restan,
+    can:c=>{ const n=cli('c',c.canal); return n==null?null:Math.round(c.real+n/hab*restan); },
+    sur:c=>{ const n=cli('s',c.categoria); return n==null?null:Math.round(c.real+n/hab*restan); } };
+}
+const pfpNotaCierre=T=>`<b>Cierre</b> = lo que hay hoy + el ritmo de los últimos 14 días (${T.hab} días hábiles) × los ${T.restan} días hábiles que quedan. Si da en rojo, al ritmo actual no se llega: hay que acelerar.${T.ok?'':' La tendencia de clientes aparece con la próxima actualización del tablero.'}`;
 function pfpDetalle(F){
-  const cat=c=>RUB[c]||titulo(c);
+  const cat=c=>RUB[c]||titulo(c), T=pfpCierre(F), pc=(r,o)=>o>0?r/o:0;
+  const cie=(v,o,fmt)=>v==null?'<td class="n">—</td>':`<td class="n c-${sem(pc(v,o))}"><b>${fmt(v)}</b> <span class="note" style="margin:0">${Math.round(100*pc(v,o))}%</span></td>`;
+  const surCie=T.ok?(F.surtido||[]).filter(c=>(T.sur(c)||0)>=c.objetivo).length:null;
   return `<div class="card">
     <div class="row"><div class="lab">Premio estimado · ${fdate(F.vigenciaDesde)} al ${fdate(F.vigenciaHasta)}</div><span class="pill t-amber">${F.pctSobreSellIn}% del sell-in</span></div>
     <div class="big">${pesoC(F.premioTotal)}</div>
@@ -1755,17 +1771,17 @@ function pfpDetalle(F){
       <div class="note">0,5% de lo comprado a P&G en ${mesN.toLowerCase()} (${pesoC(giv)} hasta hoy; sube con las compras del mes). Clientes con compra New PGA en el mes; filos, pilas y sachets cuentan desde ½ cartel.</div>
     </div>`; })()}
   <details class="card" open><summary>Sell-out por categoría (MSU) <span class="sm">90% = 70% del premio · 100% = todo</span></summary><div class="in"><table>
-    <thead><tr><th>Categoría</th><th class="n">Obj.</th><th class="n">Real</th><th class="n">%</th><th class="n">Premio</th></tr></thead><tbody>
-    ${(F.sellOut||[]).slice().sort((a,b)=>b.pctAlcance-a.pctAlcance).map(c=>`<tr><td>${esc(cat(c.categoria))}</td><td class="n">${c.objetivoMSU}</td><td class="n">${c.realMSU}</td><td class="n c-${sem(c.pctAlcance/100)}">${c.pctAlcance}%</td><td class="n">${pesoC(c.premio)}</td></tr>`).join('')}
-  </tbody></table></div></details>
+    <thead><tr><th>Categoría</th><th class="n">Obj.</th><th class="n">Real</th><th class="n">%</th><th class="n">Cierre</th><th class="n">Premio</th></tr></thead><tbody>
+    ${(F.sellOut||[]).slice().sort((a,b)=>b.pctAlcance-a.pctAlcance).map(c=>`<tr><td>${esc(cat(c.categoria))}</td><td class="n">${c.objetivoMSU}</td><td class="n">${c.realMSU}</td><td class="n c-${sem(c.pctAlcance/100)}">${c.pctAlcance}%</td>${cie(T.so(c),c.objetivoMSU,n2)}<td class="n">${pesoC(c.premio)}</td></tr>`).join('')}
+  </tbody></table><div class="note">${pfpNotaCierre(T)} En sell-out el 90% ya paga el 70% del premio.</div></div></details>
   <details class="card"><summary>Canales (clientes únicos del trimestre)</summary><div class="in"><table>
-    <thead><tr><th>Canal</th><th class="n">Real</th><th class="n">Obj.</th><th class="n">%</th></tr></thead><tbody>
-    ${(F.canales||[]).map(c=>`<tr><td>${esc(c.canal)} <span class="note">(${Math.round((c.peso||0)*100)}%)</span></td><td class="n">${AR.format(c.real)}</td><td class="n">${AR.format(c.objetivo)}</td><td class="n c-${sem(c.pctAlcance/100)}">${c.pctAlcance}%</td></tr>`).join('')}
-  </tbody></table></div></details>
-  <details class="card"><summary>Surtido (clientes por categoría) <span class="sm">${F.surtidoCategoriasAlcanzadas??'—'} de 8</span></summary><div class="in"><table>
-    <thead><tr><th>Categoría</th><th class="n">Real</th><th class="n">Obj.</th></tr></thead><tbody>
-    ${(F.surtido||[]).map(c=>`<tr><td>${esc(cat(c.categoria))}</td><td class="n ${c.alcanzado?'c-good':''}">${AR.format(c.real)}</td><td class="n">${AR.format(c.objetivo)}</td></tr>`).join('')}
-  </tbody></table><div class="note">4 de 8 categorías = 50% · 6 de 8 = 75% · 7 u 8 = 100% del 1%.</div></div></details>`;
+    <thead><tr><th>Canal</th><th class="n">Real</th><th class="n">Obj.</th><th class="n">%</th><th class="n">Cierre</th></tr></thead><tbody>
+    ${(F.canales||[]).map(c=>`<tr><td>${esc(c.canal)} <span class="note">(${Math.round((c.peso||0)*100)}%)</span></td><td class="n">${AR.format(c.real)}</td><td class="n">${AR.format(c.objetivo)}</td><td class="n c-${sem(c.pctAlcance/100)}">${c.pctAlcance}%</td>${cie(T.can(c),c.objetivo,x=>AR.format(x))}</tr>`).join('')}
+  </tbody></table><div class="note">${pfpNotaCierre(T)}</div></div></details>
+  <details class="card"><summary>Surtido (clientes por categoría) <span class="sm">${F.surtidoCategoriasAlcanzadas??'—'} de 8${surCie!=null?` · cierre ${surCie} de 8`:''}</span></summary><div class="in"><table>
+    <thead><tr><th>Categoría</th><th class="n">Real</th><th class="n">Obj.</th><th class="n">Cierre</th></tr></thead><tbody>
+    ${(F.surtido||[]).map(c=>`<tr><td>${esc(cat(c.categoria))}</td><td class="n ${c.alcanzado?'c-good':''}">${AR.format(c.real)}</td><td class="n">${AR.format(c.objetivo)}</td>${cie(T.sur(c),c.objetivo,x=>AR.format(x))}</tr>`).join('')}
+  </tbody></table><div class="note">4 de 8 categorías = 50% · 6 de 8 = 75% · 7 u 8 = 100% del 1%. ${pfpNotaCierre(T)}</div></div></details>`;
 }
 
 /* PFP Red GANA en "Cómo vamos" (26/11): solo cantidades y %, sin montos.
@@ -1826,8 +1842,11 @@ function pfpComoVamos(){
   const prox=suOk<4?4:suOk<6?6:suOk<7?7:null;
   const FOCO_SUR=['CUIDADO DE LA ROPA','PILAS Y BATERIAS']; /* 15/12 Damián: Ropa + Pilas */
   const cand=prox?su.filter(c=>!c.alcanzado).sort((a,b)=>(FOCO_SUR.includes(b.categoria)-FOCO_SUR.includes(a.categoria))||(b.pctAlcance-a.pctAlcance)).slice(0,prox-suOk):[];
-  const fila=(n,real,obj,p,falta,dia,ft)=>`<tr><td>${n}</td><td class="n">${real} / ${obj}</td><td class="n c-${col(p/100)}">${Math.round(p)}%</td><td class="n">${falta>0?`${ft||AR.format(falta)} <span class="note" style="margin:0">(${dia}/día)</span>`:'<span class="c-good">✓</span>'}</td></tr>`;
-  const th=(a,u)=>`<thead><tr><th>${a}</th><th class="n">Real / Obj.</th><th class="n">%</th><th class="n">Falta ${u}</th></tr></thead>`;
+  const T=pfpCierre(A);
+  const cieC=(v,o,fmt)=>v==null?'<td class="n">—</td>':`<td class="n c-${sem(o>0?v/o:0)}"><b>${fmt(v)}</b> <span class="note" style="margin:0">${Math.round(o>0?100*v/o:0)}%</span></td>`;
+  const fila=(n,real,obj,p,falta,dia,ft,cc)=>`<tr><td>${n}</td><td class="n">${real} / ${obj}</td><td class="n c-${col(p/100)}">${Math.round(p)}%</td><td class="n">${falta>0?`${ft||AR.format(falta)} <span class="note" style="margin:0">(${dia}/día)</span>`:'<span class="c-good">✓</span>'}</td>${cc||'<td class="n">—</td>'}</tr>`;
+  const th=(a,u)=>`<thead><tr><th>${a}</th><th class="n">Real / Obj.</th><th class="n">%</th><th class="n">Falta ${u}</th><th class="n">Cierre</th></tr></thead>`;
+  const suCie=T.ok?su.filter(c=>(T.sur(c)||0)>=c.objetivo).length:null;
   return `<div class="sec"><h2>PFP Red GANA</h2><span class="upd">${A.oficial?`P&G al ${fdate(A.oficial.fecha)} + tablero · `:''}trimestre al ${Math.round(esp*100)}% · quedan ${dR} días</span></div>
   <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
     <div class="card" style="padding:10px 12px"><div class="lab">Sell-out MSU</div><div class="mid c-${so90?'good':'bad'}">${so90}<small style="font-size:13px;color:var(--muted);font-weight:600"> de ${so.length}</small></div><div class="note" style="margin:0">categorías en 90% o más</div></div>
@@ -1836,7 +1855,7 @@ function pfpComoVamos(){
   </div>
   ${cand.length?`<div class="card alert"><span class="ic">🎯</span><span class="tx">Surtido: para llegar a <b>${prox} de 8</b> faltan ${cand.map(c=>`<b>${esc(cat(c.categoria))}</b> ${Math.max(0,c.objetivo-c.real)} clientes (${xd(c.objetivo-c.real)}/día)`).join(', ').replace(/, ([^,]*)$/,' y $1')}.</span></div>`:''}
   <details class="card" open><summary>Canales <span class="sm">clientes únicos del trimestre</span></summary><div class="in"><table>${th('Canal','clientes')}<tbody>
-    ${can.map(c=>fila(`${esc(c.canal)} <span class="note">(${Math.round(c.peso*100)}%)</span>`,AR.format(c.real),AR.format(c.objetivo),c.pctAlcance,Math.max(0,c.objetivo-c.real),xd(c.objetivo-c.real))).join('')}
+    ${can.map(c=>fila(`${esc(c.canal)} <span class="note">(${Math.round(c.peso*100)}%)</span>`,AR.format(c.real),AR.format(c.objetivo),c.pctAlcance,Math.max(0,c.objetivo-c.real),xd(c.objetivo-c.real),null,cieC(T.can(c),c.objetivo,x=>AR.format(x)))).join('')}
   </tbody></table></div></details>
   ${(()=>{ const f=(DATA.planDia||{}).hoy||hoyStr(); const vs=Object.keys(PFP_PLAN.v).map(cod=>({cod,pp:pfpPlanV(cod,f)})).filter(x=>x.pp&&x.pp.length); if(!vs.length) return '';
     const cel=(pp,k)=>{ const x=pp.find(y=>y.k===k); return x?`<span class="c-${x.falta?(x.av?'warn':'bad'):'good'}">${x.av}/${x.m}</span>`:'—'; };
@@ -1845,13 +1864,13 @@ function pfpComoVamos(){
       ${vs.map(x=>{ const vv=(DATA.planDia.vendedores||[]).find(y=>String(y.cod)===x.cod)||{}; return `<tr><td>${esc(nombreV(vv.nombre||x.cod))}</td><td class="n">${cel(x.pp,'a')}</td><td class="n">${cel(x.pp,'u')}</td><td class="n">${cel(x.pp,'R')}</td><td class="n">${cel(x.pp,'P')}</td></tr>`; }).join('')}
       ${(()=>{ const t=k=>vs.reduce((s,x)=>{ const y=x.pp.find(z=>z.k===k); return [s[0]+(y?y.av:0),s[1]+(y?y.m:0)]; },[0,0]); return `<tr class="me"><td>Total</td>${['a','u','R','P'].map(k=>{ const [a,m]=t(k); return `<td class="n">${a}/${m}</td>`; }).join('')}</tr>`; })()}
     </tbody></table><div class="note">Metas del "Plan PFP cierre trimestre" (9/12): lo que falta para el PFP más un margen, repartido según los clientes de cada ruta. Cada cliente nuevo cuenta una sola vez.</div></div></details>`; })()}
-  <details class="card"><summary>Surtido <span class="sm">clientes por categoría · 4 de 8 = 50% · 6 = 75% · 7 u 8 = 100%</span></summary><div class="in"><table>${th('Categoría','clientes')}<tbody>
-    ${su.map(c=>fila(esc(cat(c.categoria)),AR.format(c.real),AR.format(c.objetivo),c.pctAlcance,Math.max(0,c.objetivo-c.real),xd(c.objetivo-c.real))).join('')}
+  <details class="card"><summary>Surtido <span class="sm">clientes por categoría · 4 de 8 = 50% · 6 = 75% · 7 u 8 = 100%${suCie!=null?` · cierre ${suCie} de 8`:''}</span></summary><div class="in"><table>${th('Categoría','clientes')}<tbody>
+    ${su.map(c=>fila(esc(cat(c.categoria)),AR.format(c.real),AR.format(c.objetivo),c.pctAlcance,Math.max(0,c.objetivo-c.real),xd(c.objetivo-c.real),null,cieC(T.sur(c),c.objetivo,x=>AR.format(x)))).join('')}
   </tbody></table></div></details>
   <details class="card"><summary>Sell-out por categoría <span class="sm">MSU · 90% = 70% del premio · 100% = todo</span></summary><div class="in"><table>${th('Categoría','al 90%')}<tbody>
-    ${so.map(c=>{ const f=Math.max(0,c.objetivoMSU*0.9-c.realMSU); return fila(esc(cat(c.categoria)),n2(c.realMSU),n2(c.objetivoMSU),c.pctAlcance,f,xd(f,1),n2(f)); }).join('')}
+    ${so.map(c=>{ const f=Math.max(0,c.objetivoMSU*0.9-c.realMSU); return fila(esc(cat(c.categoria)),n2(c.realMSU),n2(c.objetivoMSU),c.pctAlcance,f,xd(f,1),n2(f),cieC(T.so(c),c.objetivoMSU,n2)); }).join('')}
   </tbody></table></div></details>
-  <div class="note" style="margin:4px 2px 0">${A.oficial?`<b>Números oficiales de P&G</b> al ${fdate(A.oficial.fecha)} (${esc(A.oficial.fuente)}) más lo que sumó el tablero desde ese día. `:''}El color compara contra lo esperado a hoy (${Math.round(esp*100)}% del trimestre). "Por día" = lo que falta repartido en los días hábiles que quedan. Los montos del premio están en 💰 PFP y MSU, con clave.</div>`;
+  <div class="note" style="margin:4px 2px 0">${A.oficial?`<b>Números oficiales de P&G</b> al ${fdate(A.oficial.fecha)} (${esc(A.oficial.fuente)}) más lo que sumó el tablero desde ese día. `:''}El color compara contra lo esperado a hoy (${Math.round(esp*100)}% del trimestre). "Por día" = lo que falta repartido en los días hábiles que quedan. Los montos del premio están en 💰 PFP y MSU, con clave. ${pfpNotaCierre(T)}</div>`;
 }
 
 /* ===================== VISTA GERENCIA ===================== */
