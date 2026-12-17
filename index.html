@@ -2627,8 +2627,8 @@ function renderSup(){
           <span class="tag t-amber" style="font-size:12.5px;padding:5px 10px">Promedio ${pesoC(f.nv.prom)}/día</span></div>`:''}
         <div class="mini">
           ${f.cov.map(c=>mini(c.n,`${c.v}/${c.o}`,c.v>=c.o?'c-good':(c.v===0?'c-bad':'c-warn'))).join('')}
-          ${mini('Efect. mes',efm)}
-          ${f.cd.pC!=null?mini('P&G / compran',Math.round(f.cd.pC*100)+'%'):mini('Compran P&G',Math.round(f.cd.pA*100)+'%')}
+          ${mini('Efect. mes',efm+(f.ef&&f.ef.planificados?`<div class="note" style="margin:2px 0 0;font-size:11.5px;font-weight:600">${AR.format(f.ef.efectivos||0)} de ${AR.format(f.ef.planificados)} visitas</div>`:''))}
+          ${f.cd.pC!=null?mini('P&G / compran',Math.round(f.cd.pC*100)+'%'+`<div class="note" style="margin:2px 0 0;font-size:11.5px;font-weight:600">${AR.format(f.cd.compraron)} de ${AR.format(f.cd.compradores)} clientes</div>`):mini('Compran P&G',Math.round(f.cd.pA*100)+'%'+`<div class="note" style="margin:2px 0 0;font-size:11.5px;font-weight:600">${AR.format(f.cd.compraron)} de ${AR.format(f.cd.activos)} clientes</div>`)}
         </div>
         <div style="display:flex;gap:8px"><button class="go" data-v="${v.cod}" style="flex:1">Ver su día →</button><button class="go fic" data-f="${v.cod}" style="flex:1;background:#0b2a4a;color:#fff;border-color:#0b2a4a">📋 Ficha para la charla</button></div>
       </div>`; }).join('')}
