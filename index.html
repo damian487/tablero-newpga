@@ -1170,7 +1170,7 @@ function gruposMapa(capa,vivos){
     const cols=['#fde9b3','#f5b73b','#ea7a2a','#d6452b','#9e1b1b'];
     g=cols.map((c,i)=>{ const it=vals.filter(v=>nivelCalor(qs,v,5)===i); return it.length?{k:capa+':'+i,c,n:pesoC(Math.min(...it))+' a '+pesoC(Math.max(...it)),cnt:it.length}:null; }).filter(Boolean).reverse();
   } else return '';
-  return `<div class="grupos">${g.map(x=>`<button data-gr="${x.k}" aria-pressed="${!S.mapOff[x.k]}"><i style="background:${x.c}"></i>${x.n}<b>${AR.format(x.cnt)}</b></button>`).join('')}</div>`;
+  return `<div class="grupos">${g.map(x=>`<button data-gr="${x.k}" aria-pressed="${!S.mapOff[x.k]}"><i style="background:${x.c}${x.c==='#bfe6f7'?';box-shadow:inset 0 0 0 1.5px #1f5fbf':''}"></i>${x.n}<b>${AR.format(x.cnt)}</b></button>`).join('')}</div>`;
 }
 /* Damian 23/11: PDF del mapa para mandarle al vendedor. Usa la impresion del navegador ("Guardar como PDF"):
    mapa tal cual se ve (capa y grupos prendidos) + la lista de esos mismos clientes, ordenada por dia de visita. */
@@ -1364,10 +1364,10 @@ function renderMapa(){
       const cols=Object.entries(grad).sort((a,b)=>+a[0]-+b[0]).map(e=>e[1]) /* JS pone la clave '1' primero: ordenar por numero */, qs=datos.map(d=>d.v).sort((a,b)=>a-b);
       /* escala por cuantiles: cada color agrupa una parte parecida de clientes (si no, 3 clientes grandes pintan todo de claro) */
       const nivel = v => capa==='hueco' ? v-1 : nivelCalor(qs,v,cols.length);
-      datos.sort((a,b)=>capa==='hueco'?({3:0,1:1,2:2}[a.v]-{3:0,1:1,2:2}[b.v]):a.v-b.v).forEach(({r,v})=>{ const i=Math.min(cols.length-1,Math.max(0,nivel(v))), col=cols[i], rad=3+i*1.1;
+      datos.sort((a,b)=>capa==='hueco'?({3:0,1:1,2:2}[a.v]-{3:0,1:1,2:2}[b.v]):a.v-b.v).forEach(({r,v})=>{ const i=Math.min(cols.length-1,Math.max(0,nivel(v))), col=cols[i], rad=(capa==='hueco'&&i===0)?4.2:3+i*1.1;
         if(capa!=='hueco'&&(S.mapOff||{})[capa+':'+i]) return;
         L.circleMarker([r.lat,r.lon],{radius:rad*2.4,stroke:false,fillColor:col,fillOpacity:0.13,interactive:false}).addTo(map);   /* halo de calor */
-        L.circleMarker([r.lat,r.lon],{radius:rad,color:'#fff',weight:1,fillColor:col,fillOpacity:0.95})
+        L.circleMarker([r.lat,r.lon],{radius:rad,color:(capa==='hueco'&&i===0)?'#1f5fbf':'#fff',weight:(capa==='hueco'&&i===0)?1.6:1,fillColor:col,fillOpacity:0.95})
           .bindTooltip(`<b>${esc(r.cod)}</b> · ${esc(limpio(r.nombre))}<br>${esc(r.vn)}<br>${fichaPDV(r.cod)}<br>${capa==='hueco'?(r.otras?'Compra otras líneas, P&G no':(r.m3>0?'Compraba P&G hasta hace poco ('+pesoC(r.m3)+'/mes promedio)':'Sin P&G en los últimos 3 meses')):(capa==='venta'?'Venta '+mesN+': <b>'+pesoC(r.mes)+'</b>':'Promedio: <b>'+pesoC(r.m3)+'</b>/mes')+(capa==='venta'&&r.m3>0?'<br>promedio '+pesoC(r.m3)+'/mes':'')}`,{direction:'top'}).addTo(map); });
       ley.innerHTML=`<div class="lab">${esc(titulo)}</div><div style="height:10px;border-radius:6px;margin:8px 0 4px;background:linear-gradient(90deg,${cols.join(',')})"></div><div class="row note" style="margin:0"><span>${capa==='hueco'?'sin P&G 3 meses':'poca venta'}</span><span>${capa==='hueco'?'compra otras líneas':'mucha venta'}</span></div><div class="note">${expl} Pasá el cursor (o tocá) un punto para ver el cliente y su venta. ${AR.format(datos.length)} clientes.</div>`;
     }
