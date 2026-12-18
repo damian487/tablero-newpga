@@ -1211,6 +1211,27 @@ function mapaPDF(capa, vivos, mesN){
   if(map){ map.invalidateSize(); setTimeout(go,2500); map.eachLayer(l=>{ if(l._url&&l.once) l.once('load',go); }); }
   else go();
 }
+/* 18/12 Damian: plan para los NO compradores de P&G - cuantos tiene cada vendedor por dia de ruta (respeta frecuencia y los
+   grupos prendidos del mapa); tocar una celda elige vendedor + dia y abajo sale la lista para armar el plan. */
+function planHueco(rowsSem,okD,okF,fSem,vendsEq){
+  const off=S.mapOff||{}, est=r=>r.otras?3:(r.m3>0?2:1), DS=[['Lu','Lun'],['Ma','Mar'],['Mi','Mié'],['Ju','Jue'],['Vi','Vie']];
+  const base=rowsSem.filter(r=>!r.dup&&!(r.mes>0)&&!off['hueco:'+est(r)]&&okF(r,S.mapFr));
+  const vs=vendsEq.filter(([c])=>!S.mapV||c===S.mapV);
+  const n=(c,d)=>base.filter(r=>r.vendCod===c&&okD(r,d)).length;
+  const cel=(c,d)=>{ const k=n(c,d), on=S.mapV===c&&S.mapDia===d; return `<td class="n"><button data-ph="${c}|${d}" style="border:0;border-radius:7px;padding:3px 8px;font:inherit;cursor:pointer;${on?'background:#0b4a5c;color:#fff;font-weight:800':'background:var(--bg);color:var(--ink)'}">${k}</button></td>`; };
+  let lista='';
+  if(S.mapV&&S.mapDia){ const ORD={3:0,2:1,1:2}, rs=base.filter(r=>r.vendCod===S.mapV&&okD(r,S.mapDia)).sort((a,b)=>ORD[est(a)]-ORD[est(b)]||b.m3-a.m3);
+    const T={3:['#04163a','otras líneas'],2:['#2f8fd8','compraba P&G'],1:['#9fd8ef','sin P&G 3 m']};
+    lista=`<div class="lab" style="margin-top:12px">${esc((vs[0]||[])[1]||'')} · ${DS.find(x=>x[0]===S.mapDia)[1]} ${fdate(fSem(S.mapDia))} · ${rs.length} clientes</div>
+    <table style="margin-top:6px"><thead><tr><th>Cliente</th><th>Dirección</th><th>Por qué</th><th class="n">Cat.</th><th class="n">Prom. 3 m</th></tr></thead><tbody>
+    ${rs.map(r=>`<tr><td><b>${esc(r.cod)}</b> · ${esc(titulo(limpio(r.nombre||'')))}${r.frecuencia&&r.frecuencia!=='Semanal'?` <span class="note">(${esc(r.frecuencia.toLowerCase())})</span>`:''}</td><td class="note" style="margin:0">${esc(limpio(r.dir||''))}</td><td style="white-space:nowrap"><span style="color:${T[est(r)][0]};font-weight:800">●</span> ${T[est(r)][1]}</td><td class="n">${esc(r.sg||'—')}</td><td class="n">${r.m3>0?pesoC(r.m3):'—'}</td></tr>`).join('')}
+    </tbody></table><div class="note">Primero los que nos compran otras líneas (los más fáciles), después los que compraban P&G. El botón 📄 de arriba baja esta misma lista con el mapa en PDF.</div>`; }
+  return `<div class="card"><div class="lab">📋 Plan No compradores P&G · por vendedor y día</div>
+    <div class="note" style="margin:4px 0 8px">Clientes de la ruta sin compra P&G este mes${S.mapFr?' ('+S.mapFr.toLowerCase()+'es)':''}, con los grupos prendidos arriba del mapa. Tocá un número para ver ese vendedor y ese día en el mapa y la lista de clientes. Quincenales y mensuales cuentan solo el día que les toca visita esta semana.</div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Vendedor</th>${DS.map(([d,t])=>`<th class="n">${t} ${fdate(fSem(d)).slice(0,5)}</th>`).join('')}<th class="n">Semana</th></tr></thead><tbody>
+    ${vs.map(([c,nm])=>`<tr><td>${esc(nm)}</td>${DS.map(([d])=>cel(c,d)).join('')}<td class="n"><b>${DS.reduce((t,[d])=>t+n(c,d),0)}</b></td></tr>`).join('')}
+    </tbody></table></div>${S.mapV?`<div class="note" style="margin-top:6px">${S.mapDia?'':'Elegí un día para ver la lista. '}<a href="#" id="phTodos">Ver todos los vendedores</a></div>`:''}${lista}</div>`;
+}
 function renderMapa(){
   const P=DATA.planDia, app=document.getElementById('app'), mesN=MESES[+P.mes.slice(5,7)-1];
   const capa=S.mapCapa||'zonas', eq=S.mapEq||'Todos';
@@ -1247,6 +1268,7 @@ function renderMapa(){
     ${capa==='gps'?'':`<button class="pdfbtn" id="mpdf">📄 Bajar PDF${S.mapV?' para '+esc(((vendsEq.find(x=>x[0]===S.mapV)||[])[1]||'').split(' ')[0]):''} · mapa + lista de clientes</button>`}
     <div class="card" style="padding:0;overflow:hidden"><div id="mapa" style="height:62vh;min-height:360px;background:#e9edf2;display:flex;align-items:center;justify-content:center" class="note">Cargando mapa (requiere internet)…</div></div>
     <div class="card" id="leyenda"></div>
+    ${capa==='hueco'?planHueco(rowsSem,okD,okF,fSem,vendsEq):''}
     <div class="grid2">
       <div class="card"><div class="lab">Venta P&G en el mapa</div><div class="mid">${pesoC(tot.venta)}</div><div class="note">${AR.format(tot.comp)} clientes con compra en ${mesN}</div></div>
       <div class="card"><div class="lab">Compran otras líneas, P&G no</div><div class="mid c-bad">${DATA.planDia.compraMes?AR.format(tot.otras):'—'}</div><div class="note">la capa ❄️ los muestra</div></div>
@@ -1263,6 +1285,8 @@ function renderMapa(){
   document.querySelectorAll('#capas button').forEach(b=>b.onclick=()=>{ S.mapCapa=b.dataset.c; render(); });
   document.querySelectorAll('.grupos button').forEach(b=>b.onclick=()=>{ S.mapOff=S.mapOff||{}; const v=b.dataset.gr; S.mapOff[v]=!S.mapOff[v]; render(); });
   document.getElementById('mvsel').onchange=e=>{ S.mapV=e.target.value; render(); };
+  { const a=document.getElementById('phTodos'); if(a) a.onclick=e=>{ e.preventDefault(); S.mapV=''; S.mapDia=''; render(); }; }
+  document.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{ const [v,d]=b.dataset.ph.split('|'); S.mapV=v; S.mapDia=d; render(); });
 
   const GRAD={0.15:'#fde9b3',0.4:'#f5b73b',0.65:'#ea7a2a',0.85:'#d6452b',1:'#9e1b1b'};   /* calor: una sola familia ámbar→rojo */
   const FRIO={0.3:'#bfe6f7',0.65:'#2f8fd8',1:'#04163a'};                                     /* hueco: familia azul (3 niveles) */
