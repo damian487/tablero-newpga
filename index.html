@@ -2746,11 +2746,46 @@ function queEntra(fam){
   });
   return out.length?`<div class="note" style="margin-top:4px;line-height:1.5"><span class="lab" style="display:block;margin:2px 0">Qué entra</span>${out.map(x=>`<div style="margin-bottom:3px">• ${x}</div>`).join('')}</div>`:'';
 }
+/* 19/12 Damian: aviso de stock de los articulos que se nombran en "Que vender hoy" (combos vigentes, promo semanal,
+   planes de cobertura y acciones del mes): sin stock / quedan pocos dias. Stock y venta diaria del ultimo dato del tablero. */
+const STK_PAT={pantene_oct_auto2:/(PNT|PANTENE).*400/i, pantene_oct_alm:/(PNT|PANTENE).*400/i, hys_oct_auto:/^HS .*(300|375)|PANTENE.*RESTAU.*300/i,
+  hys_oct_alm:/^HS .*180/i, downy_oct_alm:/DOWNY.*350/i};
+const STK_ACC={Femenino:/ALWAYS/i, Bucal:/^OB .*(123|CEP)/i};
+let _STK=null, _STKsrc=null;
+function stockMencionados(){
+  if(_STKsrc===DATA&&_STK) return _STK; _STKsrc=DATA; _STK={};
+  const L=(DATA.pedido&&DATA.pedido.lineas)||[], SL={}; ((DATA.stock&&DATA.stock.lineas)||[]).forEach(x=>SL[x.codigo]=x);
+  if(!L.length) return _STK;
+  const by={}; L.forEach(l=>by[l.codigo]=l);
+  const hoy=hoyStr(), mes=hoy.slice(0,7), add=(c,famHint)=>{ const l=by[c]; if(!l) return; const f=(SL[c]&&RUB[SL[c].familia])||famHint; if(!f) return;
+    const vd=SL[c]&&SL[c].ventaDiariaProm!=null?SL[c].ventaDiariaProm:(l.ventaDiariaSeguridad||0), st=l.stockActual||0, dias=vd>0?st/vd:Infinity;
+    let nivel=null; if(st<=0&&vd>=0.3) nivel='sin'; else if(st>0&&dias<5&&vd>=0.3) nivel='poco'; if(!nivel) return;
+    (_STK[f]=_STK[f]||{})[c]={c, d:l.descripcion, st, dias, nivel}; };
+  ((DATA.cobertura&&DATA.cobertura.planes)||[]).forEach(pl=>{ if(!(pl.meses||[]).some(m=>m.mes>=mes)) return; const f=pl.id==='pilas'?'Pilas':(/sachet/i.test(pl.id)?'Cabello':null); Object.keys(pl.articulos||{}).forEach(c=>add(c,f)); });
+  const V=DATA.venus, F=DATA.filos;
+  if(V&&V.meta&&(V.meta.meses||[]).some(m=>m>=mes)) add(String(V.meta.codigo),'Afeitado');
+  if(F&&F.meta&&(F.meta.meses||[]).some(m=>m>=mes)) Object.keys(F.meta.articulos||{}).forEach(c=>add(c,'Afeitado'));
+  ((DATA.combos&&DATA.combos.lista)||[]).forEach(cb=>{ if(cb.hasta&&cb.hasta<hoy) return; if(cb.desde&&cb.desde>hoy) return;
+    const pre=String(cb.id).split('_')[0], f=pre==='filos'?'Afeitado':FAM_COMBO[pre];
+    (String(cb.condicion||'').match(/\b66\d{4,6}\b/g)||[]).forEach(c=>add(c,f));
+    if(STK_PAT[cb.id]) L.filter(l=>STK_PAT[cb.id].test(l.descripcion)).forEach(l=>add(l.codigo,f)); });
+  ((DATA.planDia&&DATA.planDia.stock)||[]).forEach(x=>{ const re=STK_ACC[x.familia]; if(re&&x.acciones) L.filter(l=>re.test(l.descripcion)).forEach(l=>add(l.codigo,x.familia)); });
+  return _STK;
+}
+function avisoStock(fam){
+  const m=Object.values(stockMencionados()[fam]||{}); if(!m.length) return '';
+  const nm=x=>esc(titulo(String(x.d).replace(/\s*\d+\s*x\s*\d+\s*IT$|X\d+IT$|x\d+IT$/i,'').replace(/\s+/g,' ').trim()));
+  const sin=m.filter(x=>x.nivel==='sin'), poco=m.filter(x=>x.nivel==='poco').sort((a,b)=>a.dias-b.dias);
+  return `<div class="note" style="margin-top:4px;line-height:1.5;background:#fdf0e6;border-radius:8px;padding:5px 8px">
+    ${sin.length?`<div><b class="c-bad">⛔ Sin stock, no ofrecer:</b> ${sin.map(x=>`${nm(x)} <span style="color:var(--muted)">(${x.c})</span>`).join(' · ')}</div>`:''}
+    ${poco.length?`<div><b class="c-warn">⚠️ Quedan pocos:</b> ${poco.map(x=>`${nm(x)} <span style="color:var(--muted)">(${x.c})</span> <b>${AR.format(x.st)}</b>${x.dias<1.5?' (1 día o menos)':' ('+Math.round(x.dias)+' días)'}`).join(' · ')}</div>`:''}
+  </div>`;
+}
 function detalleFamilias(v,P){
   const fs=(v.familias||[]).slice().sort((a,b)=>b.hoy-a.hoy); if(!fs.length) return '';
   return `<details class="card"><summary>Qué vender hoy, por familia <span class="sm">${fs.length}</span></summary><div class="in"><table>
     <thead><tr><th>Familia</th><th class="n">Hoy</th><th class="n">En el mes</th></tr></thead><tbody>
-    ${fs.map(f=>{ const st=(P.stock||[]).find(s=>s.familia===f.familia)||{}; return `<tr><td><b>${esc(f.familia)}</b>${st.acciones?`<div class="note" style="margin-top:2px">${esc(st.acciones)}</div>`:''}${st.factor<1?'<div class="note c-bad">stock limitado</div>':''}${queEntra(f.familia)}</td><td class="n"><b>${pesoC(f.hoy)}</b></td><td class="n">${pesoC(f.mtd)}</td></tr>`; }).join('')}
+    ${fs.map(f=>{ const st=(P.stock||[]).find(s=>s.familia===f.familia)||{}; return `<tr><td><b>${esc(f.familia)}</b>${st.acciones?`<div class="note" style="margin-top:2px">${esc(st.acciones)}</div>`:''}${st.factor<1?'<div class="note c-bad">stock limitado</div>':''}${queEntra(f.familia)}${avisoStock(f.familia)}</td><td class="n"><b>${pesoC(f.hoy)}</b></td><td class="n">${pesoC(f.mtd)}</td></tr>`; }).join('')}
     </tbody></table></div></details>`;
 }
 function detalleStock(P){
