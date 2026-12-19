@@ -2750,6 +2750,8 @@ function queEntra(fam){
    planes de cobertura y acciones del mes): sin stock / quedan pocos dias. Stock y venta diaria del ultimo dato del tablero. */
 const STK_PAT={pantene_oct_auto2:/(PNT|PANTENE).*400/i, pantene_oct_alm:/(PNT|PANTENE).*400/i, hys_oct_auto:/^HS .*(300|375)|PANTENE.*RESTAU.*300/i,
   hys_oct_alm:/^HS .*180/i, downy_oct_alm:/DOWNY.*350/i};
+/* 19/12: cambios de codigo de P&G (viejo -> nuevo). Si el viejo se quedo sin stock y el nuevo tiene, se avisa el codigo nuevo. */
+const CAMBIO_COD={'6681960':'6681276','6684729':'6688254','6684350':'6685875','6681989':'6680560','6689283':'6682282','6689281':'6682280','6681631':'6682558','6680095':'6686947','6680752':'6680096'};
 const STK_ACC={Femenino:/ALWAYS/i, Bucal:/^OB .*(123|CEP)/i};
 let _STK=null, _STKsrc=null;
 function stockMencionados(){
@@ -2759,6 +2761,8 @@ function stockMencionados(){
   const by={}; L.forEach(l=>by[l.codigo]=l);
   const hoy=hoyStr(), mes=hoy.slice(0,7), add=(c,famHint)=>{ const l=by[c]; if(!l) return; const f=(SL[c]&&RUB[SL[c].familia])||famHint; if(!f) return;
     const vd=SL[c]&&SL[c].ventaDiariaProm!=null?SL[c].ventaDiariaProm:(l.ventaDiariaSeguridad||0), st=l.stockActual||0, dias=vd>0?st/vd:Infinity;
+    const nu=CAMBIO_COD[c], ln=nu&&by[nu];
+    if(ln&&(ln.stockActual||0)>0&&(st<=0||dias<5)){ (_STK[f]=_STK[f]||{})[c]={c, d:l.descripcion, st:ln.stockActual, nuevo:nu, nivel:'cambio'}; return; }
     let nivel=null; if(st<=0&&vd>=0.3) nivel='sin'; else if(st>0&&dias<5&&vd>=0.3) nivel='poco'; if(!nivel) return;
     (_STK[f]=_STK[f]||{})[c]={c, d:l.descripcion, st, dias, nivel}; };
   ((DATA.cobertura&&DATA.cobertura.planes)||[]).forEach(pl=>{ if(!(pl.meses||[]).some(m=>m.mes>=mes)) return; const f=pl.id==='pilas'?'Pilas':(/sachet/i.test(pl.id)?'Cabello':null); Object.keys(pl.articulos||{}).forEach(c=>add(c,f)); });
@@ -2775,9 +2779,10 @@ function stockMencionados(){
 function avisoStock(fam){
   const m=Object.values(stockMencionados()[fam]||{}); if(!m.length) return '';
   const nm=x=>esc(titulo(String(x.d).replace(/\s*\d+\s*x\s*\d+\s*IT$|X\d+IT$|x\d+IT$/i,'').replace(/\s+/g,' ').trim()));
-  const sin=m.filter(x=>x.nivel==='sin'), poco=m.filter(x=>x.nivel==='poco').sort((a,b)=>a.dias-b.dias);
+  const sin=m.filter(x=>x.nivel==='sin'), poco=m.filter(x=>x.nivel==='poco').sort((a,b)=>a.dias-b.dias), cam=m.filter(x=>x.nivel==='cambio');
   return `<div class="note" style="margin-top:4px;line-height:1.5;background:#fdf0e6;border-radius:8px;padding:5px 8px">
     ${sin.length?`<div><b class="c-bad">⛔ Sin stock, no ofrecer:</b> ${sin.map(x=>`${nm(x)} <span style="color:var(--muted)">(${x.c})</span>`).join(' · ')}</div>`:''}
+    ${cam.length?`<div><b>🔁 Código nuevo de P&G:</b> ${cam.map(x=>`${nm(x)}: cargar el pedido con el <b>${x.nuevo}</b> (el ${x.c} se dio de baja; hay ${AR.format(x.st)})`).join(' · ')}</div>`:''}
     ${poco.length?`<div><b class="c-warn">⚠️ Quedan pocos:</b> ${poco.map(x=>`${nm(x)} <span style="color:var(--muted)">(${x.c})</span> <b>${AR.format(x.st)}</b>${x.dias<1.5?' (1 día o menos)':' ('+Math.round(x.dias)+' días)'}`).join(' · ')}</div>`:''}
   </div>`;
 }
