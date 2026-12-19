@@ -310,14 +310,14 @@ function hoyStr(){ const n=new Date(); return n.getFullYear()+'-'+String(n.getMo
 /* 20/11 (pedido de los vendedores): despues del cierre del dia el tablero ya planifica el proximo dia habil,
    asi a la tarde/noche pueden ver su Minuto de oro de manana y dejar el compromiso cargado. */
 const CIERRE_MIN = 15*60+45;                           /* 15:45 ART: desde ahi se muestra el plan de manana (ultima venta: 15:30) */
-const NO_LABORA = ['2026-12-24','2026-12-25','2026-12-31','2027-01-01'];         /* dias sin salida a la calle (para saltear al buscar el proximo) */
-const FERIADOS_SRV = ['2026-11-20','2026-12-24','2026-12-25','2026-12-31','2027-01-01']; /* los mismos que usa el Worker para contar dias habiles */
+const NO_LABORA = ['2026-12-24','2026-12-25','2027-01-01']; /* 19/12: el 31/12 se sale (ruta de jueves) */         /* dias sin salida a la calle (para saltear al buscar el proximo) */
+const FERIADOS_SRV = ['2026-11-20','2026-12-24','2026-12-25','2027-01-01']; /* 19/12: el 31/12 se trabaja */ /* los mismos que usa el Worker para contar dias habiles */
 const SABADOS_HAB = ['2026-12-12','2026-12-19','2027-01-09']; /* sabados que se trabajan: 12 y 19/12 por el 24 y 25; 9/1 por el 31/12 (Damian 7/12) */
 /* sabado de trabajo = ruta del lunes de esa semana (Damian 7/12): dia de ruta y fecha para la frecuencia */
 /* 12/12 (Damian): SEMANA CORRIDA por los feriados del 24/25: cada dia habil hace la ruta del dia siguiente y el mie 23 cierra con la del
    viernes (10 dias habiles = 10 rutas). RUTA_CORRIDA_F = fecha original de esa ruta, para la frecuencia quincenal/mensual. */
-const RUTA_CORRIDA = {'2026-12-12':'Lu','2026-12-14':'Ma','2026-12-15':'Mi','2026-12-16':'Ju','2026-12-17':'Vi','2026-12-18':'Lu','2026-12-19':'Ma','2026-12-21':'Mi','2026-12-22':'Ju','2026-12-23':'Vi', /* 19/12: 28-30/12 normal; 31/12 se recupera el lun 4/1 (Ju); 1/1 no se recupera; sab 9/1 cierra con Vi; lun 11/1 normal */ '2027-01-04':'Ju','2027-01-05':'Lu','2027-01-06':'Ma','2027-01-07':'Mi','2027-01-08':'Ju','2027-01-09':'Vi'};
-const RUTA_CORRIDA_F = {'2026-12-12':'2026-12-14','2026-12-14':'2026-12-15','2026-12-15':'2026-12-16','2026-12-16':'2026-12-17','2026-12-17':'2026-12-18','2026-12-18':'2026-12-21','2026-12-19':'2026-12-22','2026-12-21':'2026-12-23','2026-12-22':'2026-12-24','2026-12-23':'2026-12-25','2027-01-04':'2026-12-31','2027-01-05':'2027-01-04','2027-01-06':'2027-01-05','2027-01-07':'2027-01-06','2027-01-08':'2027-01-07','2027-01-09':'2027-01-08'};
+const RUTA_CORRIDA = {'2026-12-12':'Lu','2026-12-14':'Ma','2026-12-15':'Mi','2026-12-16':'Ju','2026-12-17':'Vi','2026-12-18':'Lu','2026-12-19':'Ma','2026-12-21':'Mi','2026-12-22':'Ju','2026-12-23':'Vi', /* 19/12: 28-31/12 normal (el 31 se trabaja); se saltea el 1/1; lun 4/1 ruta del Vi y sigue corrida; sab 9/1 cierra con Vi; lun 11/1 normal */ '2027-01-04':'Vi','2027-01-05':'Lu','2027-01-06':'Ma','2027-01-07':'Mi','2027-01-08':'Ju','2027-01-09':'Vi'};
+const RUTA_CORRIDA_F = {'2026-12-12':'2026-12-14','2026-12-14':'2026-12-15','2026-12-15':'2026-12-16','2026-12-16':'2026-12-17','2026-12-17':'2026-12-18','2026-12-18':'2026-12-21','2026-12-19':'2026-12-22','2026-12-21':'2026-12-23','2026-12-22':'2026-12-24','2026-12-23':'2026-12-25','2027-01-04':'2027-01-01','2027-01-05':'2027-01-04','2027-01-06':'2027-01-05','2027-01-07':'2027-01-06','2027-01-08':'2027-01-07','2027-01-09':'2027-01-08'};
 /* 16/12: desde el 15/12 Administración mueve los clientes de día EN GESCOM (los del jueves figuran el miércoles, etc.).
    En esos días hábiles el tablero sigue a Gescom: ruta = día del calendario (lo que ve el vendedor en Gescom), sin volver a correrla. */
 const GESCOM_CORRE_DESDE='2026-12-15';
