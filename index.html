@@ -350,7 +350,7 @@ const llegoObj = v => v.objetivo>0 && (v.mtd||0)>=v.objetivo;
 const subeEscala = v => v.objetivo>0 && (v.mtd||0)/v.objetivo<1.10 ? ' Recordá que podés seguir subiendo de escala para llevarte más $$$.' : '';
 function promDia(v){ const P=DATA.planDia; return Math.round((v.mtd||0)/Math.max(1,(P.diasMes||0)-(P.diasRestan||0))); }
 function metaDia(v,f){ const P=DATA.planDia; if(llegoObj(v)) return promDia(v); if(!P.hoy||f<=P.hoy) return v.hoy; return Math.round(Math.max(0,(v.objetivo||0)-(v.mtd||0))/restanDesde(f)); }
-function fechaDeDia(ref,dia){ if(RUTA_CORRIDA[ref]){ const blq=Object.keys(RUTA_CORRIDA).filter(f=>(f<'2026-12-18')===(ref<'2026-12-18')); const f=blq.slice().reverse().find(x=>diaRuta(x)===dia); if(f) return f; }
+function fechaDeDia(ref,dia){ if(RUTA_CORRIDA[ref]){ const bq=x=>x<'2026-12-18'?0:x<'2027-01-01'?1:2; /* 21/12: bloques separados (12-17/12, 18-23/12, 4-9/1) para no tomar fechas de enero */ const blq=Object.keys(RUTA_CORRIDA).filter(f=>bq(f)===bq(ref)); const f=blq.slice().reverse().find(x=>diaRuta(x)===dia); if(f) return f; }
   if(dia==='Lu'&&SABADOS_HAB.includes(ref)) return ref; const d=new Date(ref+'T00:00:00Z'); const iso=d.getUTCDay()||7; d.setUTCDate(d.getUTCDate()-(iso-1)+(DOW[dia]-1)); return d.toISOString().slice(0,10); }
 /* 8/12 Damian: clientes que YA llevaron un combo vigente (tope por tienda) -> se marcan en rojo en el plan del dia para no volver a ofrecerlo */
 let _cmbCli=null, _cmbKey='';
