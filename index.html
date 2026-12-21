@@ -2593,7 +2593,11 @@ function renderSup(){
 
   /* clientes grandes del equipo que no compraron en el mes */
   const grandes = P.clientes.filter(c=>cods.has(c.v) && !esDupKaf(c) && c.m3>0 && !(c.mes>0)).sort((a,b)=>b.m3-a.m3);
-  const sumGr = grandes.slice(0,20).reduce((s,c)=>s+c.m3,0);
+  /* 21/12 Damian: filtro por vendedor para pasarle sus clientes importantes que no compraron en el mes (con vendedor: todos, no solo 20) */
+  if(S.grV && !grandes.some(c=>c.v===S.grV)) S.grV=null;
+  const grF = S.grV ? grandes.filter(c=>c.v===S.grV) : grandes.slice(0,20);
+  const grVs = [...new Set(grandes.map(c=>c.v))].map(cod=>({cod, n:grandes.filter(c=>c.v===cod).length, nom:nombreV((P.vendedores.find(x=>x.cod===cod)||{}).nombre||cod)})).sort((a,b)=>b.n-a.n);
+  const sumGr = grF.reduce((s,c)=>s+c.m3,0);
 
   const covEq = planes.map(pl=>{ const mo=pl.meses.find(m=>m.enCurso)||pl.meses[0]||{}; const o=(pl.equipos[S.sup]||{}).total||0; const val=(mo.porEquipo||{})[S.sup]||0; return {n:pl.id==='pilas'?'Pilas Philco':'Sachets H&S',val,o,r:o?(esperado>0?val/esperado:val)/o:0,p:o?val/o:0}; }).filter(c=>c.o);
 
@@ -2675,10 +2679,11 @@ function renderSup(){
       </div>`; }).join('')}
 
     <div class="sec"><h2>Ver detalle</h2></div>
-    <details class="card"><summary>Clientes grandes sin compra en ${mesN} <span class="sm">${grandes.length}</span></summary><div class="in">
-      <div class="note" style="margin:0 0 8px">Los 20 primeros compran en promedio <b>${pesoC(sumGr)}</b> por mes entre todos.</div>
+    <details class="card" id="grcard"${S.grV?' open':''}><summary>Clientes grandes sin compra en ${mesN} <span class="sm">${grandes.length}</span></summary><div class="in">
+      <div style="display:flex;align-items:center;gap:8px;margin:0 0 8px"><span class="note" style="margin:0">Vendedor</span><select id="grsel" style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid var(--line);font:inherit;background:var(--card);color:var(--ink)"><option value="">Todos (los 20 más grandes)</option>${grVs.map(x=>`<option value="${x.cod}"${S.grV===x.cod?' selected':''}>${esc(x.nom)} (${x.n})</option>`).join('')}</select></div>
+      <div class="note" style="margin:0 0 8px">${S.grV?`${grF.length} cliente${grF.length===1?'':'s'} de ${esc(grVs.find(x=>x.cod===S.grV).nom)} sin compra en ${mesN}: compran en promedio <b>${pesoC(sumGr)}</b> por mes entre todos.`:`Los 20 primeros compran en promedio <b>${pesoC(sumGr)}</b> por mes entre todos.`}</div>
       <table><thead><tr><th>Cliente</th><th>Vendedor</th><th class="n">Prom./mes</th></tr></thead><tbody>
-      ${grandes.slice(0,20).map(c=>`<tr><td><b>${esc(limpio(c.rs))}</b><div class="note" style="margin:1px 0 0">${esc(c.canal||'')} · últ. ${c.u?fdate(c.u):'+90 días'}</div></td><td>${esc(nombreV((P.vendedores.find(x=>x.cod===c.v)||{}).nombre).split(' ')[0])}</td><td class="n">${pesoC(c.m3)}</td></tr>`).join('')}
+      ${grF.map(c=>`<tr><td><b>${esc(limpio(c.rs))}</b><div class="note" style="margin:1px 0 0">${esc(c.canal||'')}${c.d?' · ruta '+esc(c.d)+(c.fr&&c.fr!=='Semanal'?' ('+esc(c.fr.toLowerCase())+')':''):''} · últ. ${c.u?fdate(c.u):'+90 días'}</div></td><td>${esc(nombreV((P.vendedores.find(x=>x.cod===c.v)||{}).nombre).split(' ')[0])}</td><td class="n">${pesoC(c.m3)}</td></tr>`).join('')}
       </tbody></table></div></details>
     <details class="card"><summary>Ficha del equipo <span class="sm">venta, cobertura, efectividad</span></summary><div class="in"><table>
       <thead><tr><th>Vendedor</th><th class="n">Vendido</th><th class="n">% obj.</th><th class="n">Sin venta</th><th class="n">Prom./día</th></tr></thead><tbody>
@@ -2709,6 +2714,8 @@ function renderSup(){
   window.scrollTo({top:0});
   bindTabs();
   document.getElementById('ssel').onchange = e=>{ S.sup=e.target.value; ls.set('v3sup',S.sup); render(); };
+  { const g=document.getElementById('grsel'); if(g) g.onchange=e=>{ S.grV=e.target.value||null; S.grScroll=true; render(); }; }
+  if(S.grScroll){ S.grScroll=false; const gc=document.getElementById('grcard'); if(gc) setTimeout(()=>gc.scrollIntoView({block:'start'}),30); }
   document.querySelectorAll('.go').forEach(b=>b.onclick=()=>{ if(b.id==='ficheq'){ S.modo='ficeq'; return render(); } if(b.dataset.f){ S.ficha=b.dataset.f; S.modo='fic'; return render(); } S.desdeSup=true; S.vend=b.dataset.v; S.modo='vend'; ls.set('v3vend',S.vend); ls.set('v3modo','vend'); render(); });
   /* 3/12: al volver de 'Ver su dia' o de la ficha, quedar en la tarjeta de ese vendedor */
   if(S.volverA){ const bt=document.querySelector(`.go[data-v="${S.volverA}"]`); S.volverA=null; if(bt) setTimeout(()=>bt.closest('.card').scrollIntoView({block:'start'}),30); }
