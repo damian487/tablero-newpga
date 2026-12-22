@@ -1007,10 +1007,11 @@ function almLista(v, fecha){ const X=ALM_PLAN[String(v.cod)]; if(!X) return ''; 
   ((DATA.planDia||{}).clientes||[]).forEach(c=>{ if(c.v!==String(v.cod)||vis.has(c.c)||!pool.has(String(c.c))||(c.u||'')>=ALM_DESDE) return; vis.add(c.c);
     (c.d||'-').split(' ').forEach(dc=>{ (G[dc]=G[dc]||[]).push(c); }); });
   const n=vis.size; if(!n) return '';
-  const dias=Object.keys(G).sort((a,b)=>'LuMaMiJuVi-'.indexOf(a)-'LuMaMiJuVi-'.indexOf(b));
+  const finA=ALM_CORTES[ALM_CORTES.length-1][0], fx=dc=>dc!=='-'?proxFechaRuta(dc,fecha):null, tarde=dc=>{ const f=fx(dc); return !f||f>finA; };
+  const dias=Object.keys(G).sort((a,b)=>(tarde(a)-tarde(b))||('LuMaMiJuVi-'.indexOf(a)-'LuMaMiJuVi-'.indexOf(b)));
   return `<details style="margin-top:5px"><summary style="cursor:pointer;font-weight:700">📋 Ver mis ${n} almacenes para sumar (a estos sí les podés vender para el objetivo)</summary>
     ${dias.map(dc=>{ const f=dc!=='-'?proxFechaRuta(dc,fecha):null, L=G[dc].sort((a,b)=>(rec.has(String(b.c))-rec.has(String(a.c)))||((b.m3||0)-(a.m3||0)));
-      return `<div style="margin-top:5px"><b>Ruta del ${(DIAS.find(d=>d[0]===dc)||[0,'sin día'])[1].toLowerCase()}</b>${f?` <span style="opacity:.75">· próxima visita ${nomDia(f).toLowerCase()} ${fdate(f)}</span>`:''} (${L.length})
+      return `<div style="margin-top:5px"><b>Ruta del ${(DIAS.find(d=>d[0]===dc)||[0,'sin día'])[1].toLowerCase()}</b>${f?` <span style="opacity:.75">· próxima visita ${nomDia(f).toLowerCase()} ${fdate(f)}</span>${f>finA?' <span style="color:#c62828;font-weight:700">· ya no suma (lo del 30/12 se factura en enero)</span>':''}`:''} (${L.length})
         ${L.map(c=>`<div style="margin-left:8px">${rec.has(String(c.c))?'★ ':''}${esc(c.c)} · ${esc(titulo(limpio(c.rs||'')))}${c.dir?` <span style="opacity:.7">· ${esc(titulo(limpio(c.dir)))}</span>`:''}</div>`).join('')}</div>`; }).join('')}
     <div style="margin-top:4px;font-size:12px;opacity:.8">★ = compró P&G entre julio y septiembre y no volvió (el más fácil). Sin estrella = nos compra otras marcas pero nunca P&G. Cuando compran, salen de la lista.</div></details>`; }
 /* 14/12 (Damian): y la lista de los que NO suman porque ya compraron P&G en el trimestre (se les sigue vendiendo, pero no mueven el objetivo) */
@@ -1112,9 +1113,10 @@ function minutoDeOro(v, conTags, fecha){
 /* 3/12 (Damian): clientes de la ruta que atiende el KAF en P&G, dia por dia de la semana en curso (lunes a viernes).
    Mismo criterio que "Ruta de hoy": dia de visita + frecuencia (esVisita) para cada fecha. */
 function kafSemana(cod){
-  const h=new Date(hoyStr()+'T12:00:00'), dw=h.getDay()||7, lun=new Date(h); lun.setDate(h.getDate()-(dw-1));
+  /* 22/12: dias HABILES reales de la semana (sin 24/25/31/1, con el sabado trabajado) - antes eran lun-vie fijos y salian feriados repetidos */
+  const h=new Date(hoyStr()+'T12:00:00Z'), dw=h.getUTCDay()||7, lun=sumaDia(hoyStr(),-(dw-1));
   const out=[];
-  for(let i=0;i<5;i++){ const d=new Date(lun); d.setDate(lun.getDate()+i); const f=d.toISOString().slice(0,10), dc=diaRuta(f);
+  for(let i=0;i<6;i++){ const f=sumaDia(lun,i), w=new Date(f+'T12:00:00Z').getUTCDay(); if((w===6&&!SABADOS_HAB.includes(f))||NO_LABORA.includes(f)) continue; const dc=diaRuta(f);
     const ruta=new Set(), dup=new Set(), au=new Set();
     DATA.planDia.clientes.forEach(c=>{ if(c.v!==String(cod)||!(c.d||'').split(' ').includes(dc)||!esVisita(c.fr,c.pv,f)) return; ruta.add(c.c); if(esDupKaf(c)){ dup.add(c.c); if(/autoservicio/i.test(c.canal||'')) au.add(c.c); } });
     out.push({f, dc, ruta:ruta.size, dup:dup.size, au:au.size}); }
@@ -1181,7 +1183,7 @@ function mapaPDF(capa, vivos, mesN){
   const off=S.mapOff||{}, DORD={Lu:1,Ma:2,Mi:3,Ju:4,Vi:5,Sa:6}, conV=!S.mapV;
   const vn=S.mapV?((vivos.find(r=>r.vendCod===S.mapV)||{}).vn||''):(S.mapEq&&S.mapEq!=='Todos'?'Equipo '+S.mapEq:'Toda la empresa');
   const est=r=>r.otras?3:(r.m3>0?2:1);
-  const DLARGO={Lu:'lunes',Ma:'martes',Mi:'miércoles',Ju:'jueves',Vi:'viernes'}, rutaTxt=(S.mapDia?' · ruta del '+DLARGO[S.mapDia]+' '+fdate(fechaDeDia(diaPlan(),S.mapDia)):'')+(S.mapFr?' · '+S.mapFr.toLowerCase()+'es':'');
+  const DLARGO={Lu:'lunes',Ma:'martes',Mi:'miércoles',Ju:'jueves',Vi:'viernes'}, rutaTxt=(S.mapDia?' · ruta del '+DLARGO[S.mapDia]+' '+fdate(proxFechaRuta(S.mapDia,diaPlan())||fechaDeDia(diaPlan(),S.mapDia)):'')+(S.mapFr?' · '+S.mapFr.toLowerCase()+'es':'');
   let grupos;
   if(capa==='hueco') grupos=[[3,'#04163a','Nos compran otras líneas, P&G no (los más fáciles)'],[2,'#2f8fd8','Compraban P&G y este mes todavía no'],[1,'#bfe6f7','Sin P&G en los últimos 3 meses']]
       .filter(([v])=>!off['hueco:'+v]).map(([v,c,t])=>({c,t,rs:vivos.filter(r=>!(r.mes>0)&&est(r)===v)}));
@@ -1261,7 +1263,7 @@ function renderMapa(){
   const rowsSem=rows, DIAS_R=[['','Semana'],['Lu','Lun'],['Ma','Mar'],['Mi','Mié'],['Ju','Jue'],['Vi','Vie']];
   const FRECS=[['','Todas'],['Semanal','Semanal'],['Quincenal','Quincenal'],['Mensual','Mensual']];
   /* 24/11: con un dia elegido, quincenales y mensuales solo si les toca visita ESA semana (la del dia que se planifica) */
-  const fSem=d=>fechaDeDia(diaPlan(),d), okD=(r,d)=>!d||(r.dia===d&&esVisita(r.frecuencia,r.pv,fSem(d))), okF=(r,f)=>!f||r.frecuencia===f;
+  const fSem=d=>proxFechaRuta(d,diaPlan())||fechaDeDia(diaPlan(),d), /* 22/12: proxima visita real de esa ruta (antes salian 19/12 o dos dias con el 23/12) */ okD=(r,d)=>!d||(r.dia===d&&esVisita(r.frecuencia,r.pv,fSem(d))), okF=(r,f)=>!f||r.frecuencia===f;
   const cntDia=d=>rowsSem.filter(r=>!r.dup&&okD(r,d)&&okF(r,S.mapFr)).length, cntFr=f=>rowsSem.filter(r=>!r.dup&&okF(r,f)&&okD(r,S.mapDia)).length;
   rows=rows.filter(r=>okD(r,S.mapDia)&&okF(r,S.mapFr));
   const vendsEq=[...new Map(rowsSem.map(r=>[r.vendCod,r.vn])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
