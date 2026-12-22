@@ -847,7 +847,7 @@ const pct1 = x => (Math.round(x*1000)/10).toLocaleString('es-AR')+'%';
 function renderFocos(){
   const P=DATA.planDia, app=document.getElementById('app');
   const mesN=MESES[+P.mes.slice(5,7)-1];
-  const esperado=P.diasMes?Math.max(0,P.diasMes-P.diasRestan)/P.diasMes:0;
+  const esperado=P.diasMes?Math.max(0,P.diasMes-P.diasRestan)/P.diasMes:0, esperadoMes=esperado;
   const eq=S.eqFoc||'Todos', supN={Juan:'JUAN ARMANDOLA',Lucy:'LUCY CEJAS'};
   const vEq=new Set(P.vendedores.filter(v=>eq==='Todos'||eqDe(v.grupo)===eq).map(v=>v.cod));
   const enEqNom = s => eq==='Todos' || s===supN[eq] || (s||'').toUpperCase().startsWith(eq.toUpperCase());
@@ -894,10 +894,38 @@ function renderFocos(){
   const sc=cb=> eq==='Todos'?(cb.total||{}):((cb.porSupervisor||[]).find(s=>s.supervisor===supN[eq])||{});
   const T=CB.tope2y1, alertas=(CB.alertasExceso||[]);
 
+  /* 22/12 (Damian): Focos ordenado por PLAZO (A trimestre · B diciembre · C dic-ene · D herramientas), igual que el Supervisor.
+     Se suman los objetivos que faltaban (PFP Almacenes y Surtido, Cobertura 700, Conquista Filos). Cada bloque se oculta al vencer. */
+  const fJ=P.hoy||hoyStr();
+  focos.forEach(f=>{ if(!f.blk) f.blk = f.ic==='🎁'?'D':'B'; });
+  const vendsF=P.vendedores.filter(v=>eq==='Todos'||eqDe(v.grupo)===eq);
+  if(fJ<='2026-12-31'){ const A=pfpConOficial(DATA.pfpAvance||DATA.pfp)||{}, cn=n=>(A.canales||[]).find(c=>c.canal===n);
+    const al=cn('Almacenes'), aa=cn('Autoservicios'), dA=habDesde(fJ,'2026-12-29');
+    const espT=(A.diasTot&&A.diasRestan!=null)?Math.max(0,Math.min(1,(A.diasTot-A.diasRestan)/A.diasTot)):null;
+    let cie=null; try{ const T=pfpCierre(A); if(T.ok&&al) cie=Math.round(T.can(al)); }catch(e){}
+    const alV=vendsF.map(v=>almVend(v.cod)).filter(Boolean), aL=alV.reduce((s,a)=>s+a.l,0), aM=alV.reduce((s,a)=>s+a.m,0);
+    if(al) focos.push({blk:'A', ic:'🏪', n:'PFP · Canal Almacenes', regla:'Almacenes con compra P&G en el trimestre (status oficial de P&G + lo que sumó el tablero). Pesa 70% del retorno de canales y cobra solo si llega al 100%. Lo vendido hasta el 29/12 suma; lo del 30/12 se factura en enero. Es un número de toda la empresa.',
+      esp:espT, v:al.real, o:al.objetivo, fmt:AR.format, proy:cie, falta:Math.max(0,al.objetivo-al.real), porDia:Math.max(0,al.objetivo-al.real)/dA, unidad:'almacenes',
+      sub:`${aa?`Autoservicios <b>${AR.format(aa.real)} de ${AR.format(aa.objetivo)}</b>${aa.real>=aa.objetivo?' ✅':''} · `:''}${aM?`Plan Almacenes${eq==='Todos'?'':' equipo '+eq}: <b>${aL} de ${aM}</b> desde el 21/12`:''}${eq!=='Todos'?' · el canal es de toda la empresa':''}` });
+    const su=(A.surtido||[]), ok=su.filter(c=>c.alcanzado), pend=su.filter(c=>!c.alcanzado).sort((a,b)=>(a.objetivo-a.real)-(b.objetivo-b.real)).slice(0,2);
+    const NC={'CUIDADO DE LA ROPA':'Ropa','PILAS Y BATERIAS':'Pilas','CUIDADO FEMENINO':'Femenino','AFEITADO Y CUIDADO DE LA BARBA':'Afeitado','CUIDADO DEL CABELLO':'Cabello','CUIDADO ORAL':'Oral','CUIDADO DEL BEBE':'Bebé','DESODORANTES':'Desodorantes'};
+    if(su.length) focos.push({blk:'A', ic:'🧩', n:'PFP · Surtido (mix de categorías)', regla:'Categorías con su objetivo de clientes alcanzado en el trimestre: 4 de 8 = 50%, 6 = 75%, 7 u 8 = 100%. Cuenta el cliente (autoservicio o almacén) que compra por primera vez en el trimestre algo de esa categoría. La promo semanal es la herramienta para Ropa y Pilas.',
+      esp:espT, v:ok.length, o:4, fmt:AR.format, proy:null, falta:0, unidad:'categorías (4 = primer escalón)',
+      sub:`Ya están: ${ok.map(c=>NC[c.categoria]||c.categoria).join(', ')||'ninguna'} · Las más cerca: ${pend.map(c=>`${NC[c.categoria]||c.categoria} <b>${AR.format(c.real)} de ${AR.format(c.objetivo)}</b> (faltan ${AR.format(c.objetivo-c.real)})`).join(' · ')}` }); }
+  if(P.mes==='2026-12'){ const cobO=eq==='Todos'?700:COB_META_EQ[eq], cobV=eq==='Todos'?((DATA.kpis&&DATA.kpis.ccc)||0):vendsF.reduce((s,v)=>s+(v.cliMes||0),0);
+    const iC=focos.findIndex(f=>f.ic==='🏆');
+    focos.splice(iC+1,0,{blk:'B', ic:'🎯', n:'Plan Cobertura 700', regla:'Puntos de venta con compra de cualquier marca New PGA en diciembre. Filos, pilas y sachets cuentan solo con ½ cartel o más. El retorno es para la distribuidora. Objetivo por equipo = promedio de septiembre y noviembre.',
+      v:cobV, o:cobO, fmt:AR.format, proy:esperado>0?Math.round(cobV/esperado):null, falta:Math.max(0,cobO-cobV), porDia:Math.max(0,cobO-cobV)/Math.max(1,P.diasRestan), unidad:'clientes' }); }
+  if(fJ<='2027-01-31'){ const fil=((DATA.combos||{}).lista||[]).filter(x=>/^filos_/.test(x.id)), supNm=eq==='Lucy'?'LUCY':'JUAN';
+    const cV=eq==='Todos'?fil.reduce((s,x)=>s+((x.total||{}).acumCli||0),0):fil.reduce((s,x)=>s+(((x.porSupervisor||[]).find(y=>(y.supervisor||'').toUpperCase().startsWith(supNm))||{}).acumCli||0),0);
+    const cO=eq==='Todos'?228:vendsF.reduce((s,v)=>s+(CONQ_DIC[String(v.cod)]||0),0);
+    focos.push({blk:'C', ic:'🪒', n:'Conquistá Filos', regla:'Concurso P&G dic-ene (premio: moto para los 20 mejores distribuidores). 1) Fotos con el material de filos en 10 tiendas antes del 31/1 (excluyente). 2) Combos UG2/PB3 + Venus en el 20% de la cobertura. 3) Sell-out de Afeitado contra jul-sep. Meta interna de diciembre: 228 tiendas con combo (P&G pide 201 en los 2 meses).',
+      v:cV, o:cO, fmt:AR.format, proy:esperado>0?Math.round(cV/esperado):null, falta:Math.max(0,cO-cV), porDia:Math.max(0,cO-cV)/Math.max(1,P.diasRestan), unidad:'tiendas con combo' }); }
+
   /* 8) PFP (solo si vino con la clave PFP) */
   const F=DATA.pfp;
 
-  const card = f => { const r=f.o?f.v/f.o:null, rp=f.o&&f.proy!=null?f.proy/f.o:(r!=null&&esperado?r/esperado:null), s=rp!=null?sem(rp):'warn';
+  const card = f => { const esperado = f.esp!=null?f.esp:esperadoMes; const r=f.o?f.v/f.o:null, rp=f.o&&f.proy!=null?f.proy/f.o:(r!=null&&esperado?r/esperado:null), s=rp!=null?sem(rp):'warn';
     return `<div class="card">
       <div class="row"><div class="lab">${f.ic} ${esc(f.n)}</div>${f.o?`<span class="pill t-${s==='good'?'green':s==='warn'?'amber':'red'}">${Math.round(r*100)}%</span>`:''}</div>
       <div class="big">${f.fmt(f.v)} ${f.o?`<small>de ${f.fmt(f.o)}${f.unidad?' '+f.unidad:''}</small>`:`<small>${f.unidad}</small>`}</div>
@@ -910,6 +938,7 @@ function renderFocos(){
       <details style="margin-top:8px"><summary class="note" style="cursor:pointer">Cómo se mide</summary><div class="note">${esc(f.regla)}</div></details>
     </div>`; };
 
+  const hdrF=(t,v,b)=>((b==='D'&&lista.length)||focos.some(f=>f.blk===b))?`<div style="margin:14px 2px 4px;padding:6px 10px;background:#1f4e78;color:#fff;border-radius:9px;font-weight:800;font-size:13.5px">${t} <span style="font-weight:400;opacity:.85">· ${v}</span></div>`:'';
   app.innerHTML=`
   <header class="top">
     <div class="brand">${LOGO()}<div class="sub">Focos</div></div>
@@ -919,7 +948,14 @@ function renderFocos(){
   </header>
   <main class="sheet">
     <div class="card" style="padding:10px 14px"><div class="note" style="margin:0">Cada foco con su semáforo según el ritmo: <b class="c-good">verde</b> va para cumplir, <b class="c-warn">amarillo</b> 80-99%, <b class="c-bad">rojo</b> menos de 80%. Los clientes de cada foco aparecen como etiquetas en la ruta de cada vendedor.</div></div>
-    ${focos.map(card).join('')}
+    ${hdrF('A · Trimestre Oct-Dic','cierra el 31/12 · lo que suma, hasta el 29/12','A')}${focos.filter(f=>f.blk==='A').map(card).join('')}
+    ${fJ<='2026-12-31'?`
+    ${F&&F.canales?`<div class="card"><div class="lab">💰 PFP Red GANA</div>${F.canales.map(c=>`<div class="li" style="margin-top:8px"><div class="t" style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(c.canal)}</span><b>${AR.format(c.real)} / ${AR.format(c.objetivo)}</b></div>${barH(c.objetivo?c.real/c.objetivo:0,sem(c.objetivo?c.real/c.objetivo:0),null)}</div>`).join('')}</div>`
+      :`<div class="card" style="padding:10px 14px"><div class="note" style="margin:0">💰 PFP Red GANA no se muestra acá: sus datos solo viajan con la clave PFP (pestaña restringida).</div></div>`}
+    `:''}
+    ${hdrF('B · Diciembre','1/12 al 31/12','B')}${focos.filter(f=>f.blk==='B').map(card).join('')}
+    ${hdrF('C · Diciembre + Enero','1/12 al 31/1','C')}${focos.filter(f=>f.blk==='C').map(card).join('')}
+    ${hdrF('D · Herramientas','combos y promos vigentes','D')}${focos.filter(f=>f.blk==='D').map(card).join('')}
     ${lista.length?`<div class="card">
       <div class="row"><div class="lab">🏷️ Combos de Gescom vigentes</div><span class="note" style="margin:0">${lista.length} combos</span></div>
       ${T?`<div style="margin-top:8px"><div class="t" style="display:flex;justify-content:space-between;font-size:13px"><span>Tope de reconocimiento 2+1</span><b>${AR.format(T.combos)} / ${AR.format(T.tope)}</b></div>${barH(T.pctUsado/100,T.pctUsado>=95?'bad':T.pctUsado>=80?'warn':'good',null)}<div class="note">quedan ${AR.format(T.restante)} combos antes del tope</div></div>`:''}
@@ -927,9 +963,7 @@ function renderFocos(){
       <div class="lst" style="margin-top:12px">${lista.slice().sort((a,b)=>(sc(b).acumCli||0)-(sc(a).acumCli||0)).map(cb=>{ const x=sc(cb); const vence=cb.diasParaVencer!=null&&cb.diasParaVencer<=7&&cb.diasParaVencer>=0;
         return `<div class="li"><div class="t"><span>${esc(cb.nombre.replace(/^Combo\s*/,''))}${vence?` <span class="tag t-amber" style="font-size:10.5px">vence ${cb.diasParaVencer===0?'hoy':'en '+cb.diasParaVencer+' d'}</span>`:''}</span><b>${AR.format(x.acumCli||0)}</b></div><div class="note" style="margin-top:1px">clientes con combo · ${pesoC(x.acumImp||0)}</div></div>`; }).join('')}</div>
     </div>`:''}
-    ${F&&F.canales?`<div class="card"><div class="lab">💰 PFP Red GANA</div>${F.canales.map(c=>`<div class="li" style="margin-top:8px"><div class="t" style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(c.canal)}</span><b>${AR.format(c.real)} / ${AR.format(c.objetivo)}</b></div>${barH(c.objetivo?c.real/c.objetivo:0,sem(c.objetivo?c.real/c.objetivo:0),null)}</div>`).join('')}</div>`
-      :`<div class="card" style="padding:10px 14px"><div class="note" style="margin:0">💰 PFP Red GANA no se muestra acá: sus datos solo viajan con la clave PFP (pestaña restringida).</div></div>`}
-    <div class="note" style="margin:10px 2px 18px">Reemplaza las pestañas Plan Filos, Plan Venus, Sachets y Pilas, Combos y el resumen del Concurso. Versión de prueba 3.0.</div>
+    <div class="note" style="margin:10px 2px 18px">Ordenado por plazo: A trimestre, B mes, C bimestre y D herramientas. Cada bloque desaparece solo cuando vence.</div>
   </main>
   <nav class="bottom"><div class="in">${navTabs()}</div></nav>`;
   window.scrollTo({top:0});
@@ -2390,7 +2424,7 @@ function pfpResumenSup(){
       <div style="text-align:right;white-space:nowrap;max-width:44%"><div class="note" style="margin:0">al cierre</div><b class="${ok?'c-good':'c-bad'}">${cierre}</b></div></div>`;
   const canTxt=can.map(c=>`${c.canal} <b>${AR.format(c.real)} de ${AR.format(c.objetivo)}</b>${c.alcanzado?' ✅':' · faltan '+AR.format(c.objetivo-c.real)}`).join(' · ');
   const canCierre=can.map(c=>{ const pr=c.alcanzado?c.real:proyC(c.real); return `${c.canal} ${pr>=c.objetivo?'✅':'≈'+AR.format(pr)}`; }).join('<br>');
-  return `<div style="margin-top:8px;font-weight:700">1 · Cierre del PFP Oct-Dic <span class="note" style="font-weight:400">(cierra el 31/12 · quedan ${dR} días)</span></div>
+  return `<div style="margin-top:8px;font-weight:700">Cierre del PFP Oct-Dic <span class="note" style="font-weight:400">(cierra el 31/12 · quedan ${dR} días)</span></div>
     ${linea(`${ic(so90.length)} A · Objetivo Sell Out (MSU)`, `Llevamos <b>${f1(soReal)} de ${f1(soObj)} MSU</b> (${Math.round(soReal/soObj*100)}%). Cada categoría cobra si llega al 90%: ${so90.length?'en 90%+: '+so90.map(c=>nc(c.categoria)).join(', '):'ninguna está cerca'}.`, `≈ ${f1(soProy)} MSU (${Math.round(soProy/soObj*100)}%)`, soProy>=soObj*0.9)}
     ${linea(`${ic(can.every(c=>c.alcanzado))} B · Cobertura por canal`, `${canTxt}. Clientes únicos del trimestre.`, canCierre, can.every(c=>c.alcanzado||proyC(c.real)>=c.objetivo))}
     ${linea(`${ic(suOk>=4)} C · Mix de productos (Surtido)`, `<b>${suOk} de 8</b> categorías en objetivo${suOk?' ('+su.filter(c=>c.alcanzado).map(c=>nc(c.categoria)).join(', ')+')':''}. Cobra desde 4.${necesita?` Las más cerca: ${cerca.slice(0,3).map(c=>`${nc(c.categoria)} faltan ${AR.format(c.objetivo-c.real)}`).join(', ')}.`:''}`, `≈ ${suProyOk.length} de 8`, suProyOk.length>=4)}
@@ -2430,7 +2464,7 @@ function almSeccion(vends){
   const malos=ls.filter(x=>x.a.est==='rojo'||x.a.est==='atr').sort((x,y)=>(x.a.est==='rojo'?0:1)-(y.a.est==='rojo'?0:1)||(x.a.l-x.a.esp)-(y.a.l-y.a.esp));
   const P=DATA.planDia||{}, e=Mt?Math.min(1,ls.reduce((s,x)=>s+x.a.esp,0)/Mt):0, pA=Mt?Math.min(1,L/Mt):0;
   const cls=a=>a.est==='ok'?'c-good':a.est==='rojo'?'c-bad':a.est==='atr'?'c-warn':'';
-  return `<div style="margin-top:10px;font-weight:700">4 · Plan Almacenes <span class="note" style="font-weight:400">(cierre del PFP Oct-Dic: P&G pide 489 almacenes con compra P&G en el trimestre)</span></div>
+  return `<div style="margin-top:10px;font-weight:700">Plan Almacenes <span class="note" style="font-weight:400">(cierre del PFP Oct-Dic: P&G pide 489 almacenes con compra P&G en el trimestre)</span></div>
     <div style="padding:5px 0;border-top:1px solid var(--line,#e6e9ef)"><b>${L>=Mt?'✅':'🎯'} Tu equipo lleva ${AR.format(L)} almacenes nuevos de ${Mt}</b> desde el 21/12 · faltan <b>${AR.format(Math.max(0,Mt-L))}</b>
       <div class="note" style="margin:1px 0 0">Al 19/12 íbamos 359 de 489: faltan 130. La meta es al 29/12 (lo del 30 se factura en enero). Con 1 producto P&G el almacén ya cuenta.</div></div>
     ${barH(pA, L>=Mt?'good':pA>=e?'warn':'bad', e, '')}
@@ -2453,7 +2487,7 @@ function promoSemSeccion(vends, num){
       return {v, cli:cli.size, dias:dias.length, imp:dias.reduce((t,[,x])=>t+(x.imp||0),0), R:nv('R'), P:nv('P'), F:nv('F')}; }).sort((a,b)=>b.cli-a.cli);
   const sinUso=ls.filter(x=>!x.cli);
   const T=k=>ls.reduce((t,x)=>t+x[k],0);
-  return `<div style="margin-top:10px;font-weight:700">${num||5} · Promo semanal y Mix de productos <span class="note" style="font-weight:400">(${esc(cb.nombre)})</span></div>
+  return `<div style="margin-top:10px;font-weight:700">Promo semanal y Mix de productos <span class="note" style="font-weight:400">(${esc(cb.nombre)})</span></div>
     <div style="padding:5px 0;border-top:1px solid var(--line,#e6e9ef)"><b>${ok.length>=4?'✅':'🎯'} Mix: ${ok.length} de 8 categorías</b>${ok.length?' ('+ok.map(c=>NC[c.categoria]||c.categoria).join(', ')+')':''} · cobra desde 4.
       <div class="note" style="margin:1px 0 0">Las más cerca: ${pend.slice(0,4).map(c=>`<b>${NC[c.categoria]||c.categoria}</b> faltan ${AR.format(c.objetivo-c.real)} clientes${enPromo.includes(c.categoria)?' 🏷️':''}`).join(' · ')}. 🏷️ = tiene productos en la promo de esta semana.</div>
       <div class="note" style="margin:1px 0 0">Cuenta el cliente (autoservicio o almacén) que compra por primera vez en el trimestre algo de esa categoría.</div></div>
@@ -2466,7 +2500,7 @@ function promoSemSeccion(vends, num){
 function enJuego(vends){
   const conPFP = !!(DATA.pfp&&DATA.pfp.sellIn); /* DATA.pfp solo llega con la clave PFP */
   const F = conPFP ? DATA.pfp : {sellIn:{total:0}, canales:[], sellOut:[], surtidoCandidatas:[]};
-  const P = DATA.planDia, mes = P.mes, mesN = MESES[+mes.slice(5,7)-1];
+  const P = DATA.planDia, mes = P.mes, mesN = MESES[+mes.slice(5,7)-1], fJ = P.hoy||hoyStr(); /* 22/12 Damian: bloques por plazo, cada uno se oculta al vencer */
   const SI = F.sellIn.total||0, ch = n=>F.canales.find(c=>c.canal===n)||{real:0,objetivo:0};
   const aa = ch('Autoservicios'), al = ch('Almacenes');
   const surOk = F.surtidoCategoriasAlcanzadas||0, surNext = F.surtidoProximoTierEn;
@@ -2490,8 +2524,15 @@ function enJuego(vends){
   const pCob = Math.min(1,cobReal/cobMeta);
   return `<div class="card" style="border:2px solid #e8a317">
     <div class="row"><div class="lab">💰 Qué está en juego · ${mesN}</div><div class="faltan">retornos de P&G</div></div>
+    ${fJ<='2026-12-31'?`
+    <div style="margin:14px 0 2px;padding:5px 9px;background:#1f4e78;color:#fff;border-radius:8px;font-weight:800;font-size:13px">A · Trimestre Oct-Dic <span style="font-weight:400;opacity:.85">· cierra el 31/12 · lo que suma, hasta el 29/12</span></div>
     ${pfpResumenSup()}
-    <div style="margin-top:10px;font-weight:700">2 · Plan Cobertura Diciembre <span class="note" style="font-weight:400">(solo diciembre: 1/12 al 31/12)</span></div>
+    ${S.sup==='Lucy'?'':almSeccion(vends)}
+    ${promoSemSeccion(vends, S.sup==='Lucy'?4:5)}
+    `:''}
+    ${P.mes==='2026-12'?`
+    <div style="margin:14px 0 2px;padding:5px 9px;background:#1f4e78;color:#fff;border-radius:8px;font-weight:800;font-size:13px">B · Diciembre <span style="font-weight:400;opacity:.85">· 1/12 al 31/12</span></div>
+    <div style="margin-top:10px;font-weight:700">Plan Cobertura Diciembre <span class="note" style="font-weight:400">(solo diciembre: 1/12 al 31/12)</span></div>
     <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
       <div><b>${cobReal>=cobMeta?'✅':'🎯'} ${AR.format(cobReal)} de ${cobMeta} clientes</b> con compra New PGA en ${mesN.toLowerCase()} · faltan <b>${AR.format(Math.max(0,cobMeta-cobReal))}</b>
         <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEq)} clientes de ${metaCobEq}</b> · faltan <b>${AR.format(Math.max(0,metaCobEq-cliEq))}</b>. Filos, pilas y sachets cuentan solo con ½ cartel o más.</div>
@@ -2505,6 +2546,9 @@ function enJuego(vends){
       return `<details style="margin-top:4px"><summary class="note" style="cursor:pointer">👥 Ver por vendedor</summary><table style="margin-top:6px"><thead><tr><th>Vendedor</th><th class="n">Lleva</th><th class="n">Objetivo</th><th class="n">Faltan</th><th class="n">Por día</th></tr></thead><tbody>${ls.map(x=>{ const f=Math.max(0,x.m-x.l), cl=x.l>=x.m?'c-good':x.l>=x.m*esp?'':'c-bad';
         return `<tr><td>${esc(nombreV(x.v.nombre))}</td><td class="n ${cl}"><b>${x.l}</b></td><td class="n">${x.m}</td><td class="n">${f||'✅'}</td><td class="n">${f?Math.ceil(f/rest):''}</td></tr>`; }).join('')}</tbody></table>
       <div class="note" style="margin-top:3px">En rojo: van por debajo del ritmo del mes. Por día = lo que falta repartido en los ${rest} días hábiles que quedan.</div></details>`; })()}
+    `:''}
+    ${fJ<='2027-01-31'?`
+    <div style="margin:14px 0 2px;padding:5px 9px;background:#1f4e78;color:#fff;border-radius:8px;font-weight:800;font-size:13px">C · Diciembre + Enero <span style="font-weight:400;opacity:.85">· 1/12 al 31/1</span></div>
     ${(()=>{ /* 3/12: Conquistá Filos (dic-26 + ene-27): bimestral, pero diciembre es el mes para trabajarlo.
        Meta interna de tiendas con combo de filos: 253 (P&G pide 20% de la cobertura = ~201); por equipo Lucy 78 / Juan 175 (Excel Plan Conquista Filos). */
       const fil = ((DATA.combos||{}).lista||[]).filter(x=>/^filos_/.test(x.id));
@@ -2519,7 +2563,7 @@ function enJuego(vends){
       const soProy=espSO>0?soMes/espSO:0, ixSO=Math.round(soProy/BASE_SO*100);
       const ptsSO = ix=> ix<100?0 : 10+(ix-100)*(ix>=110?3:ix>=105?2:1);
       const f2=n=>n.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
-      return `<div style="margin-top:10px;font-weight:700">3 · Conquistá Filos <span class="note" style="font-weight:400">(diciembre + enero · premio: moto para los 20 mejores distribuidores)</span></div>
+      return `<div style="margin-top:10px;font-weight:700">Conquistá Filos <span class="note" style="font-weight:400">(diciembre + enero · premio: moto para los 20 mejores distribuidores)</span></div>
       <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line,#e6e9ef)">
         <div><b>${cli>=228?'✅':'🎯'} ${AR.format(cli)} de 228 tiendas con combo de filos</b> (objetivo de ${mesN.toLowerCase()}) · P&G pide 201 en los 2 meses
           <div class="note" style="margin:1px 0 0">Tu equipo lleva <b>${AR.format(cliEqF)} tiendas de ${S.sup==='Lucy'?71:157}</b> (objetivo de diciembre). Diciembre es el mes para hacer la base: en enero baja la actividad.</div></div>
@@ -2555,8 +2599,7 @@ function enJuego(vends){
             <div class="note" style="margin:3px 0 0">Pasar de 105 a 110 duplica los puntos de este pilar: ahí está la diferencia en el ranking.</div></div>
           <div class="note" style="margin-top:6px">Ranking con datos de Thalamus; desempate por Ix y después por % de combos. Premio: una moto para los 20 mejores distribuidores, que se sortea entre los vendedores que mejor trabajen el plan.</div>
         </div></details>`; })()}
-    ${S.sup==='Lucy'?'':almSeccion(vends)}
-    ${promoSemSeccion(vends, S.sup==='Lucy'?4:5)}
+    `:''}
   </div>`;
 }
 
