@@ -339,6 +339,9 @@ function proxHabil(f){ let d=f; do{ d=sumaDia(d,1); }while(([0,6].includes(new D
 /* dia que se esta planificando: hoy hasta las 15:45; despues del cierre (o fin de semana), el proximo dia habil */
 function diaPlan(){ const h=hoyStr(), w=new Date(h+'T12:00:00').getDay(); return (w===0||(w===6&&!SABADOS_HAB.includes(h))||NO_LABORA.includes(h)||(()=>{ const n=new Date(); return n.getHours()*60+n.getMinutes()>=CIERRE_MIN; })())?proxHabil(h):h; }
 const DNOM=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+/* 22/12 (Damian): Plan Filos y Plan Venus (oct-nov) vencidos seguian apareciendo en Gerencia, Focos del mes y etiquetas de la ruta:
+   solo se muestran mientras quede algun mes del plan (mismo criterio que 'Que entra en el combo'). */
+function planVigente(X){ const mes=((typeof DATA!=='undefined'&&DATA&&DATA.planDia&&DATA.planDia.mes)||hoyStr().slice(0,7)); return !!(X&&X.meta&&(X.meta.meses||[]).some(m=>m>=mes)); }
 function nomDia(f){ return DNOM[new Date(f+'T12:00:00').getDay()]; } /* nombre REAL del dia (la ruta puede ser otra: semana corrida) */
 function rutaDe(f){ return RUTA_CORRIDA[f]?' · ruta del '+nomDia(RUTA_CORRIDA_F[f]).toLowerCase()+' '+fdate(RUTA_CORRIDA_F[f]):''; }
 function codDia(f){ if(gescomMueve(f)) return diaCal(f); if(RUTA_CORRIDA[f]) return RUTA_CORRIDA[f]; const w=new Date(f+'T12:00:00').getDay(); return DIAS[(w>=1&&w<=5?w:1)-1][0]; }
@@ -438,7 +441,7 @@ function indexarFocos(D){
   const ven = D.venus;
   if(ven&&ven.pendientes) ven.pendientes.forEach(x=>{ if(x.comproAntes) add(x.cliente,{t:'Venus',c:'t-pink',o:3}); });
   const fil = D.filos;
-  if(fil&&fil.pendientes) fil.pendientes.forEach(x=>{ if(x.aUnPaso){ const f=[x.faltaPB3?x.faltaPB3+' PB3':'',x.faltaUG2?x.faltaUG2+' UG2':''].filter(Boolean).join(' + '); add(x.cliente,{t:'Filos: falta '+f,c:'t-amber',o:2}); } });
+  if(fil&&planVigente(fil)&&fil.pendientes) fil.pendientes.forEach(x=>{ if(x.aUnPaso){ const f=[x.faltaPB3?x.faltaPB3+' PB3':'',x.faltaUG2?x.faltaUG2+' UG2':''].filter(Boolean).join(' + '); add(x.cliente,{t:'Filos: falta '+f,c:'t-amber',o:2}); } });
   const poa = D.poa;
   if(poa&&poa.clientes&&poa.porMes&&poa.porMes.length){ const mAct=poa.porMes[poa.porMes.length-1].mes; poa.clientes.forEach(x=>{ if(x.mes===mAct&&x.falta) add(x.c,{t:'Combo Filos: falta '+x.falta,c:'t-amber',o:1}); }); }
   const pfp = !pfpObj(D)&&D.pfp&&D.pfp.listas;
@@ -856,7 +859,7 @@ function renderFocos(){
       v:G.mtd, o:G.objetivo, fmt:pesoC, proy:G.tend, falta:Math.max(0,G.objetivo-G.mtd), porDia:Math.max(0,G.objetivo-G.mtd)/Math.max(1,P.diasRestan), unidad:'' }); }
 
   /* 2) Filos y 3) Venus: objetivo = promedio de los meses del plan */
-  const planMes = (X, ic, extra) => { if(!X) return; const M=X.meta, mo=X.meses.find(m=>m.enCurso)||X.meses[X.meses.length-1];
+  const planMes = (X, ic, extra) => { if(!X||!planVigente(X)) return; const M=X.meta, mo=X.meses.find(m=>m.enCurso)||X.meses[X.meses.length-1];
     const porV=(X.porVendedor||[]).filter(v=>enEqNom(v.supervisor)); const vMes = eq==='Todos'?mo.ccc:porV.reduce((s,v)=>s+((v.meses||{})[mo.mes]||0),0);
     const pend=(X.pendientes||[]).filter(x=>eq==='Todos'||vEq.has(String((P.vendedores.find(v=>nombreV(v.nombre).toUpperCase()===nombreV(x.vendedor).toUpperCase())||{}).cod)));
     focos.push({ic, n:M.nombre, regla:`Objetivo: promedio ${M.meses.map(m=>MESES[+m.slice(5,7)-1].slice(0,3)).join('-')} ≥ ${M.target}. ${extra||''}`,
@@ -1957,8 +1960,8 @@ function renderGer(){
   const devs=(Array.isArray(DATA.devoluciones)?DATA.devoluciones:[]).slice().sort((a,b)=>a.importe-b.importe).slice(0,6);
   const F=DATA.filos, V=DATA.venus, PO=DATA.poa;
   const focos=[
-    F&&{n:'Plan Filos (PB3 & UG2)',v:F.promedioActual,o:F.meta.target,u:'autoservicios'},
-    V&&{n:'Plan Venus',v:V.promedioActual,o:V.meta.target,u:'puntos de venta'},
+    F&&planVigente(F)&&{n:'Plan Filos (PB3 & UG2)',v:F.promedioActual,o:F.meta.target,u:'autoservicios'},
+    V&&planVigente(V)&&{n:'Plan Venus',v:V.promedioActual,o:V.meta.target,u:'puntos de venta'},
     ...planes.map(pl=>{ const mo=pl.meses.find(m=>m.enCurso)||{}; return {n:pl.nombre,v:mo.ccc||0,o:pl.objetivoTotal,u:'clientes'}; }),
     PO&&PO.porMes&&PO.porMes.length&&{n:'Combo Filos (POA)',v:PO.porMes[PO.porMes.length-1].combos,o:null,u:'combos · '+PO.porMes[PO.porMes.length-1].aUnPaso+' a un paso'},
   ].filter(Boolean);
