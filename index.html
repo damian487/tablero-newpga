@@ -591,6 +591,9 @@ function render(){
     ${v.premio?`<div class="note" style="margin:6px 2px 0">Sin la cobertura de sachets y pilas el premio se cobra al 50%.</div>`:''}`:''}
 
     <div class="sec"><h2>${unaLista?'Mis clientes':'Mi ruta del '+diaN.toLowerCase()}</h2><span class="upd">${conTags.length} clientes</span></div>
+    ${(()=>{ /* 23/12 Damián: en la semana corrida aclarar de qué día son los clientes (el título dice el día del calendario) */
+      if(unaLista) return ''; const dr=diaRuta(fecha), dc=diaCal(fecha); if(dr===dc) return '';
+      const L={Lu:'lunes',Ma:'martes',Mi:'miércoles',Ju:'jueves',Vi:'viernes'}; return L[dr]?`<div class="note" style="margin:-4px 2px 8px">📌 Son los clientes de tu ruta del <b>${L[dr]}</b> (semana corrida por las fiestas).</div>`:''; })()}
     <div class="filters" id="filt">
       ${[['todos','Todos'],...(DATA.planDia.compraMes?[['otras','Compran otras líneas']]:[]),['nocompro','No compraron'],['focos','Con foco'],['hoy','Compraron hoy']].map(([f,n])=>`<button data-f="${f}" aria-pressed="${S.filtro===f}">${n}</button>`).join('')}
     </div>
