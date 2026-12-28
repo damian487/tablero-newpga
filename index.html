@@ -2390,10 +2390,10 @@ function renderFichaEq(){
   </header>
   <main class="sheet">
     <div class="card">
-      <div class="row"><div class="lab">Objetivo del equipo · ${mesN}</div><div class="faltan">falta <b>${pesoC(Math.max(0,G.objetivo-G.mtd))}</b></div></div>
+      <div class="row"><div class="lab">Objetivo del equipo · ${mesN}</div><div class="faltan">${G.objetivo&&G.mtd>=G.objetivo?'<b class="c-good">✅ ¡Cumplido!</b>':`falta <b>${pesoC(Math.max(0,G.objetivo-G.mtd))}</b>`}</div></div>
       <div class="big">${pesoC(G.mtd)} <small>de ${pesoC(G.objetivo)}</small></div>
       ${barH(pG,sem(rG),esperado,'hoy: '+Math.round(esperado*100)+'%')}
-      <div class="note" style="margin-top:16px">Si sigue así cierra en <b>${pesoC(G.tend)}</b> (${Math.round(rG*100)}%). Necesita <b>${pesoC(Math.max(0,G.objetivo-G.mtd)/Math.max(1,P.diasRestan))}</b> por día entre todos.</div>
+      <div class="note" style="margin-top:16px">Si sigue así cierra en <b>${pesoC(G.tend)}</b> (${Math.round(rG*100)}%).${pG>=1?'':` Necesita <b>${pesoC(Math.max(0,G.objetivo-G.mtd)/Math.max(1,P.diasRestan))}</b> por día entre todos.`}</div>
     </div>
     <div class="sec"><h2>🏆 Cómo viene cada uno</h2><span class="upd">ordenado por proyección</span></div>
     <div class="card" style="padding:8px 10px"><table><thead><tr><th>Vendedor</th><th class="n">Proy.</th><th class="n">Días s/venta</th><th class="n">Clientes</th><th class="n">Sach./Pilas</th><th class="n">Combos filos</th></tr></thead><tbody>
@@ -2694,11 +2694,11 @@ function renderSup(){
   </header>
   <main class="sheet">
     <div class="card">
-      <div class="row"><div class="lab">Objetivo del equipo · ${mesN}</div><div class="faltan">falta <b>${pesoC(Math.max(0,G.objetivo-G.mtd))}</b></div></div>
+      <div class="row"><div class="lab">Objetivo del equipo · ${mesN}</div><div class="faltan">${G.objetivo&&G.mtd>=G.objetivo?'<b class="c-good">✅ ¡Cumplido!</b>':`falta <b>${pesoC(Math.max(0,G.objetivo-G.mtd))}</b>`}</div></div>
       <div class="big">${pesoC(G.mtd)} <small>de ${pesoC(G.objetivo)}</small></div>
       ${barH(pG,sem(rG),esperado,'hoy: '+Math.round(esperado*100)+'%')}
-      <div class="msg">${pG>=esperado?`<span class="c-good">El equipo va adelante del ritmo</span>`:`<span class="c-bad">El equipo va atrás del ritmo (esperado a hoy ${Math.round(esperado*100)}%)</span>`}</div>
-      <div class="note">Si sigue así cierra en <b>${pesoC(G.tend)}</b> (${Math.round(rG*100)}%). Necesita <b>${pesoC(Math.max(0,G.objetivo-G.mtd)/Math.max(1,P.diasRestan))}</b> por día.</div>
+      <div class="msg">${pG>=1?`<span class="c-good">¡Objetivo cumplido! ${G.mtd>G.objetivo?`Ya lo pasaron por <b>${pesoC(G.mtd-G.objetivo)}</b>`:""}</span>`:pG>=esperado?`<span class="c-good">El equipo va adelante del ritmo</span>`:`<span class="c-bad">El equipo va atrás del ritmo (esperado a hoy ${Math.round(esperado*100)}%)</span>`}</div>
+      <div class="note">Si sigue así cierra en <b>${pesoC(G.tend)}</b> (${Math.round(rG*100)}%).${pG>=1?'':` Necesita <b>${pesoC(Math.max(0,G.objetivo-G.mtd)/Math.max(1,P.diasRestan))}</b> por día.`}</div>
     </div>
     ${enJuego(vends)}
     <div class="grid2">
