@@ -1857,6 +1857,8 @@ function pfpCierre(A){
 const pfpNotaCierre=T=>`<b>Cierre</b> = lo que hay hoy + el ritmo de los últimos 14 días (${T.hab} días hábiles) × los ${T.restan} días hábiles que quedan. Si da en rojo, al ritmo actual no se llega: hay que acelerar.${T.ok?'':' La tendencia de clientes aparece con la próxima actualización del tablero.'}`;
 function pfpDetalle(F){
   const cat=c=>RUB[c]||titulo(c), T=pfpCierre(F), pc=(r,o)=>o>0?r/o:0;
+  /* 28/12 (Damian): Restan = Obj. - Real (clientes); si ya se llego, ✅ */
+  const resta=c=>c.objetivo>c.real?`<td class="n"><b>${AR.format(c.objetivo-c.real)}</b></td>`:'<td class="n c-good">✅</td>';
   const cie=(v,o,fmt)=>v==null?'<td class="n">—</td>':`<td class="n c-${sem(pc(v,o))}"><b>${fmt(v)}</b> <span class="note" style="margin:0">${Math.round(100*pc(v,o))}%</span></td>`;
   const surCie=T.ok?(F.surtido||[]).filter(c=>(T.sur(c)||0)>=c.objetivo).length:null;
   return `<div class="card">
@@ -1882,12 +1884,12 @@ function pfpDetalle(F){
     ${(F.sellOut||[]).slice().sort((a,b)=>b.pctAlcance-a.pctAlcance).map(c=>`<tr><td>${esc(cat(c.categoria))}</td><td class="n">${c.objetivoMSU}</td><td class="n">${c.realMSU}</td><td class="n c-${sem(c.pctAlcance/100)}">${c.pctAlcance}%</td>${cie(T.so(c),c.objetivoMSU,n2)}<td class="n">${pesoC(c.premio)}</td></tr>`).join('')}
   </tbody></table><div class="note">${pfpNotaCierre(T)} En sell-out el 90% ya paga el 70% del premio.</div></div></details>
   <details class="card"><summary>Canales (clientes únicos del trimestre)</summary><div class="in"><table>
-    <thead><tr><th>Canal</th><th class="n">Real</th><th class="n">Obj.</th><th class="n">%</th><th class="n">Cierre</th></tr></thead><tbody>
-    ${(F.canales||[]).map(c=>`<tr><td>${esc(c.canal)} <span class="note">(${Math.round((c.peso||0)*100)}%)</span></td><td class="n">${AR.format(c.real)}</td><td class="n">${AR.format(c.objetivo)}</td><td class="n c-${sem(c.pctAlcance/100)}">${c.pctAlcance}%</td>${cie(T.can(c),c.objetivo,x=>AR.format(x))}</tr>`).join('')}
+    <thead><tr><th>Canal</th><th class="n">Real</th><th class="n">Obj.</th><th class="n">Restan</th><th class="n">%</th><th class="n">Cierre</th></tr></thead><tbody>
+    ${(F.canales||[]).map(c=>`<tr><td>${esc(c.canal)} <span class="note">(${Math.round((c.peso||0)*100)}%)</span></td><td class="n">${AR.format(c.real)}</td><td class="n">${AR.format(c.objetivo)}</td>${resta(c)}<td class="n c-${sem(c.pctAlcance/100)}">${c.pctAlcance}%</td>${cie(T.can(c),c.objetivo,x=>AR.format(x))}</tr>`).join('')}
   </tbody></table><div class="note">${pfpNotaCierre(T)}</div></div></details>
   <details class="card"><summary>Surtido (clientes por categoría) <span class="sm">${F.surtidoCategoriasAlcanzadas??'—'} de 8${surCie!=null?` · cierre ${surCie} de 8`:''}</span></summary><div class="in"><table>
-    <thead><tr><th>Categoría</th><th class="n">Real</th><th class="n">Obj.</th><th class="n">Cierre</th></tr></thead><tbody>
-    ${(F.surtido||[]).map(c=>`<tr><td>${esc(cat(c.categoria))}</td><td class="n ${c.alcanzado?'c-good':''}">${AR.format(c.real)}</td><td class="n">${AR.format(c.objetivo)}</td>${cie(T.sur(c),c.objetivo,x=>AR.format(x))}</tr>`).join('')}
+    <thead><tr><th>Categoría</th><th class="n">Real</th><th class="n">Obj.</th><th class="n">Restan</th><th class="n">Cierre</th></tr></thead><tbody>
+    ${(F.surtido||[]).map(c=>`<tr><td>${esc(cat(c.categoria))}</td><td class="n ${c.alcanzado?'c-good':''}">${AR.format(c.real)}</td><td class="n">${AR.format(c.objetivo)}</td>${resta(c)}${cie(T.sur(c),c.objetivo,x=>AR.format(x))}</tr>`).join('')}
   </tbody></table><div class="note">4 de 8 categorías = 50% · 6 de 8 = 75% · 7 u 8 = 100% del 1%. ${pfpNotaCierre(T)}</div></div></details>`;
 }
 
