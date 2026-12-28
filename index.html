@@ -1041,12 +1041,12 @@ function almVendidos(cod){ const X=ALM_PLAN[String(cod)]; if(!X) return null; co
    que todavia no compraron, por dia de ruta, con la fecha en que le toca visitarlos (respeta la semana corrida). ★ = para recuperar. */
 function proxFechaRuta(dc, desde){ let d=desde; for(let i=0;i<14;i++,d=sumaDia(d,1)){ const w=new Date(d+'T12:00:00Z').getUTCDay(); const hab=(SABADOS_HAB.includes(d)||(w>=1&&w<=5))&&!(typeof NO_LABORA!=='undefined'&&NO_LABORA.includes(d)); if(hab&&codDia(d)===dc) return d; } return null; }
 function almLista(v, fecha){ const X=ALM_PLAN[String(v.cod)]; if(!X) return ''; const pool=new Set(X.p), rec=new Set(X.r||[]), vis=new Set(), G={};
-  ((DATA.planDia||{}).clientes||[]).forEach(c=>{ if(c.v!==String(v.cod)||vis.has(c.c)||!pool.has(String(c.c))||(c.u||'')>=ALM_DESDE) return; vis.add(c.c);
-    (c.d||'-').split(' ').forEach(dc=>{ (G[dc]=G[dc]||[]).push(c); }); });
+  ((DATA.planDia||{}).clientes||[]).forEach(c=>{ if(c.v!==String(v.cod)||vis.has(c.c)||!pool.has(String(c.c))||(c.u||'')>=ALM_DESDE) return; const dcs=enCierre(fecha)?diasCierre(c,fecha):(c.d||'-').split(' '); if(!dcs.length) return; vis.add(c.c);
+    dcs.forEach(dc=>{ (G[dc]=G[dc]||[]).push(c); }); });
   const n=vis.size; if(!n) return '';
   const finA=ALM_CORTES[ALM_CORTES.length-1][0], fx=dc=>dc!=='-'?proxFechaRuta(dc,fecha):null, tarde=dc=>{ const f=fx(dc); return !f||f>finA; };
   const dias=Object.keys(G).sort((a,b)=>(tarde(a)-tarde(b))||('LuMaMiJuVi-'.indexOf(a)-'LuMaMiJuVi-'.indexOf(b)));
-  return `<details style="margin-top:5px"><summary style="cursor:pointer;font-weight:700">📋 Ver mis ${n} almacenes para sumar (a estos sí les podés vender para el objetivo)</summary>
+  return `<details style="margin-top:5px"><summary style="cursor:pointer;font-weight:700">📋 Ver mis ${n} almacenes ${enCierre(fecha)?'en ruta ':''}para sumar (a estos sí les podés vender para el objetivo)</summary>
     ${dias.map(dc=>{ const f=dc!=='-'?proxFechaRuta(dc,fecha):null, L=G[dc].sort((a,b)=>(rec.has(String(b.c))-rec.has(String(a.c)))||((b.m3||0)-(a.m3||0)));
       return `<div style="margin-top:5px"><b>Ruta del ${(DIAS.find(d=>d[0]===dc)||[0,'sin día'])[1].toLowerCase()}</b>${f?` <span style="opacity:.75">· próxima visita ${nomDia(f).toLowerCase()} ${fdate(f)}</span>${f>finA?' <span style="color:#c62828;font-weight:700">· ya no suma (lo del 30/12 se factura en enero)</span>':''}`:''} (${L.length})
         ${L.map(c=>`<div style="margin-left:8px">${rec.has(String(c.c))?'★ ':''}${esc(c.c)} · ${esc(titulo(limpio(c.rs||'')))}${c.dir?` <span style="opacity:.7">· ${esc(titulo(limpio(c.dir)))}</span>`:''}</div>`).join('')}</div>`; }).join('')}
@@ -1077,8 +1077,34 @@ function almBanner(v, fecha, ruta){
       return `<div style="margin-top:4px;padding-top:4px;border-top:1px dashed rgba(0,0,0,.15)">Desde el 21/12 vendiste P&G a <b>${V.suman.length+V.no.length}</b> ${V.suman.length+V.no.length===1?'almacén':'almacenes'}:
         ${V.suman.length?`<div>✅ <b>Suman (${V.suman.length})</b>: ${V.suman.map(nm).join(' · ')}</div>`:''}
         ${V.no.length?`<div>❌ <b>No suman (${V.no.length})</b>, ya compraban P&G desde octubre: ${V.no.map(nm).join(' · ')}</div>`:''}</div>`; })()}
-    <div style="margin-top:2px;font-size:12px;opacity:.8">Con 1 producto P&G ya cuenta: combo filos (½ cartel de PB3 + 1 cartel de Venus) y lo que puedas de Downy o Pilas.</div>
+    <div style="margin-top:2px;font-size:12px;opacity:.8">${enCierre(fecha)?`Con 1 producto P&G ya cuenta. Si lleva <b>${CIERRE_OF}</b>, suma en Almacenes, Ropa y Pilas a la vez.`:'Con 1 producto P&G ya cuenta: combo filos (½ cartel de PB3 + 1 cartel de Venus) y lo que puedas de Downy o Pilas.'}</div>
     ${almLista(v, fecha)}${almListaNo(v, fecha)}</div>`;
+}
+/* 28/12 (Damian): cierre PFP lun 28 y mar 29: en el Minuto de oro van TODOS los almacenes por conquistar de la ruta, a quien le falta
+   Ropa/Pilas, y los que quedaron fuera de ruta para venta directa. Fechas fijas: se apaga solo despues del 29/12.
+   A = compraba P&G antes y nos compro otras marcas desde el 14/12; R/P = clientes P&G sin esa categoria en el trimestre (foto 28/12). */
+const CIERRE28=['2026-12-28','2026-12-29'], enCierre=f=>CIERRE28.includes(f);
+const CIERRE_A=new Set("2897 1350 2042 16026 5619 1226 1236 2819 13110 2043 1528 2089 2287 1904 2526 999 1923 1928 2809 1470 2981 1185 2921 1188 3580 1272 4936 2779 2931 5161 1881 6075 5157 2096 4062 1262 5455 2343 6521 2254 1409 4998 3246 3412 3994 3783 3183 4779 6563 1864 6661 1907 4617 6138 6542 1494 1239 3560 5298 2281 2705 2070 3874 6416 5080 761 1129 6036 5078 1629 4692 3537 4678 5990 4390 4250 3241 5001 5595 4582 4823".split(' ')), CIERRE_R=new Set("5517 6080 6096 4636 1395 2127 2139 4172 5516 6260 6462 13045 4161 2811 4463 2496 1509 6133 2094 2476 4386 13035 2415 832 1050 1055 13098 2062 2344 2390 2372 1157 5228 6089 5109 5899 4275 925 4319 6608 3370 3186 336 1589 3557 606 4322 2473 3092 10426 3036 3365 4669 26525 26527 26518 26529 26614 26520 26521 26522 26288 26661 26283 26377 26364 26376 26385 26333 26342 693 26316 26324 26347 1255 2216 2148 2261 1175 2232 2361 2989 6110 3214 5977 1207 6699 1875 2206 2240 2395 2500 3100 1471 1478 5355 1071 1152 2033 2457 2674 2887 806 5993 3982 5433 4706 2283 6074 6381 2611 2279 2280 6150 645 1718 6008 4069 4662 5015 5027 5077 5557 6359 6418 3087 5010 3151 3338 4958 4268 3767 4362 4497 4972 3004 3149 4520 1365 3858 4146 4865 26534 26539 26601 26453 26533 26537 26532 26536 26293 26301 26296 26299 26607 26016 26290 26019 26261 26252 26388 26222 26240 26264 26266 26360 26010 26304 26600 26660 26099 26308".split(' ')), CIERRE_P=new Set("5517 6080 6096 2166 4636 1395 2127 2139 4172 5516 6260 6502 5867 13045 4161 2811 2413 1991 2053 2876 4463 2496 4415 1509 6133 2094 2476 4386 2858 2317 13035 2415 832 1050 1055 13098 2062 2344 2390 1027 6721 1157 5228 6089 6422 2604 5247 5109 5899 4275 925 4319 6608 3370 3186 336 1589 3557 606 2473 3092 10426 3036 3365 4669 3624 3632 3712 26525 26527 26518 26529 26519 26520 26521 26522 26517 26524 26528 26456 26515 26516 26288 26661 26205 26201 26204 26284 26285 26289 26608 26664 26364 26376 26385 26378 26365 26333 26342 693 26316 26324 26347 26003 26005 26320 26325 26326 26343 1255 2216 3513 6107 2261 1175 2232 2361 2989 6110 5977 1207 6699 1875 2206 2240 2395 2500 3100 2405 1471 1478 5355 3362 1071 1152 2033 2457 2674 2887 806 1104 5326 5993 3982 5433 4706 902 2283 6074 6381 2611 2279 2280 6150 645 6072 6008 4069 4662 5015 5027 5077 5557 6359 6418 1357 3693 3767 4362 4497 4972 3004 3149 4520 1365 3858 4146 4865 26534 26539 26601 26453 26533 26537 26532 26536 26541 26530 26293 26301 26296 26299 26607 26016 26290 26551 26017 26302 26261 26252 26388 26222 26240 26264 26266 1170 26214 26241 26269 26381 26617 26010 26304 26600 26660 26099 26308 26321".split(' ')), CIERRE_BAJA=new Set("1266 13051 2855 4501 4813".split(' '));
+const CIERRE_OF='Downy (350 o Lirios 500) + Pilas AA/AAA x8';
+function diasCierre(c,fecha){ return CIERRE28.filter(d=>d>=fecha&&(c.d||'').split(' ').includes(diaRuta(d))&&esVisita(c.fr,c.pv,d)).map(d=>diaRuta(d)); }
+function cierreBloque(v, fecha, ruta){
+  if(!enCierre(fecha)) return '';
+  const nm=c=>`${esc(c.c)} · ${esc(titulo(limpio(c.rs||'')))}`, vis=new Set(), rp=[];
+  (ruta||[]).forEach(c=>{ const x=String(c.c); if(vis.has(x)||c.u===fecha) return; vis.add(x); const r=CIERRE_R.has(x), p=CIERRE_P.has(x); if(r||p) rp.push({c,r,p}); });
+  rp.sort((a,b)=>((b.r&&b.p)-(a.r&&a.p))||((b.c.m3||0)-(a.c.m3||0)));
+  const X=ALM_PLAN[String(v.cod)], fuera=[];
+  if(X){ const pool=new Set(X.p), rec=new Set(X.r||[]), u=new Set();
+    ((DATA.planDia||{}).clientes||[]).forEach(c=>{ const x=String(c.c); if(c.v!==String(v.cod)||u.has(x)||!pool.has(x)||CIERRE_BAJA.has(x)||(c.u||'')>=ALM_DESDE||diasCierre(c,fecha).length) return; u.add(x); fuera.push({c,a:CIERRE_A.has(x),e:rec.has(x)}); });
+    fuera.sort((a,b)=>(b.a-a.a)||(b.e-a.e)||(titulo(a.c.rs||'').localeCompare(titulo(b.c.rs||'')))); }
+  if(!rp.length&&!fuera.length) return '';
+  const nA=fuera.filter(x=>x.a).length, RUT=c=>(c.d||'').split(' ').map(x=>(DIAS.find(d=>d[0]===x)||[0,'sin día'])[1].toLowerCase()).join(' y ');
+  return `<div class="note" style="margin:4px 0 8px;background:#e8f3fb;border-radius:9px;padding:7px 9px;color:var(--ink,#1b2430)">
+    🎯 <b>Cierre del trimestre: ofrecé ${CIERRE_OF}</b>${fecha===CIERRE28[1]?' · <b>último día</b>':' · quedan 2 días'}
+    ${rp.length?`<details style="margin-top:5px"><summary style="cursor:pointer;font-weight:700">🧺🔋 ${rp.length} clientes P&G de esta ruta sin Ropa o Pilas en el trimestre</summary>
+      ${rp.map(x=>`<div style="margin-left:8px">${nm(x.c)} · <b>${x.r&&x.p?'Ropa y Pilas':x.r?'Ropa':'Pilas'}</b></div>`).join('')}</details>`:''}
+    ${fuera.length?`<details style="margin-top:5px"><summary style="cursor:pointer;font-weight:700">📞 ${fuera.length} almacenes fuera de ruta para venta directa${nA?` (empezá por ${nA===1?'el que tiene':'los '+nA+' con'} 📞)`:''}</summary>
+      ${fuera.map(x=>`<div style="margin-left:8px">${x.a?'📞 ':x.e?'★ ':''}${nm(x.c)}${x.c.dir?` <span style="opacity:.7">· ${esc(titulo(limpio(x.c.dir)))}</span>`:''} <span style="opacity:.7">· ruta ${RUT(x.c)}</span></div>`).join('')}
+      <div style="margin-top:4px;font-size:12px;opacity:.8">No los visitás antes del cierre: ofrecéles por llamado o WhatsApp hasta el 29/12. 📞 = compraba P&G y nos compró otras marcas hace poco (el más fácil). ★ = compraba P&G antes.</div></details>`:''}</div>`;
 }
 function minutoDeOro(v, conTags, fecha){
   const P=DATA.planDia, hoyR=conTags.filter(c=>!c.dup);
@@ -1095,9 +1121,11 @@ function minutoDeOro(v, conTags, fecha){
   /* 14/12 (Damian): primero los almacenes de esta ruta que SUMAN al Plan Almacenes (sin P&G desde octubre), con su oportunidad */
   const almX=(typeof ALM_PLAN!=='undefined'&&fecha<='2026-12-30')?ALM_PLAN[String(v.cod)]:null, almPool=new Set(almX?almX.p:[]);
   const esAlmC=c=>almPool.has(String(c.c))&&!((c.u||'')>=ALM_DESDE);
-  const almC=hoyR.filter(esAlmC).sort((a,b)=>(b.m3||0)-(a.m3||0)).slice(0,6);
+  const almC=hoyR.filter(esAlmC).sort((a,b)=>((almX&&almX.r||[]).includes(String(b.c))-(almX&&almX.r||[]).includes(String(a.c)))||((b.m3||0)-(a.m3||0))).slice(0,enCierre(fecha)?30:6);
   const clave=[...almC, ...hoyR.filter(c=>!esAlmC(c)&&!c.hoy&&!(c.mes>0)).map(c=>({c,sc:(c.m3||0)+((window.FOCOS[k(c.c)]||[]).length?50000:0)+(c.otras?30000:0)})).sort((a,b)=>b.sc-a.sc).map(x=>x.c)].slice(0,Math.max(6,almC.length+3));
   const queOfrecer=c=>{ const f=(window.FOCOS[k(c.c)]||[])[0];
+    if(enCierre(fecha)&&esAlmC(c)) return '🏪 Almacén a conquistar'+((almX.r||[]).includes(String(c.c))?' ★ compraba P&G antes':'')+': ofrecer '+CIERRE_OF+'. Suma en Almacenes, Ropa y Pilas';
+    if(enCierre(fecha)){ const r=CIERRE_R.has(String(c.c)), p=CIERRE_P.has(String(c.c)); if(r||p) return '🎯 Falta '+(r&&p?'Ropa y Pilas: ofrecer '+CIERRE_OF:r?'Ropa: ofrecer Downy (350 o Lirios 500)':'Pilas: ofrecer AA/AAA x8')+(f&&!/filos|venus/i.test(f.t)?' · '+f.t:''); }
     if(esAlmC(c)) return '🏪 Suma al Plan Almacenes (no compró P&G desde octubre): entrar con combo filos (½ cartel de PB3 + 1 cartel de Venus)'+(f&&!/filos|venus/i.test(f.t)?' · '+f.t:''); if(f) return f.t; { const fl=(c.falta||[]).filter(x=>x==='Ropa'||x==='Pilas'); if(fl.length) return 'Le falta: '+fl.join(', '); } if(c.otras) return 'Nos compra otras líneas: entrar con P&G'; return c.m3>0?'Reponer (compraba '+pesoC(c.m3)+'/mes)':'Presentar P&G'; };
   /* 3) focos fijos: Combo Filos + Venus (UG2/PB3, cuenta para Conquista Filos dic-ene), Sachets H&S y Pilas (Damian 17/11, renombrado 30/11) */
   const FOCOS_DIA=[['Combo Filos + Venus',t=>t==='Venus'||(/^(Filos|Combo Filos)/.test(t)&&/UG2|PB3/.test(t)),'VENUS',['GILLETTE']],['Sachets H&S',t=>t==='Sachets H&S','HEAD AND SHOULDERS',[]],['Pilas',t=>t==='Pilas','PHILCO',[]]];
@@ -1123,7 +1151,7 @@ function minutoDeOro(v, conTags, fecha){
   return `<div class="card oro">
     <div class="row"><div class="lab" style="color:#8a5a00;display:flex;align-items:center">Mi minuto de oro<svg width="34" height="14" viewBox="0 0 34 14" style="vertical-align:-2px;margin-left:6px"><defs><linearGradient id="lgo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe17a"/><stop offset=".55" stop-color="#f0a91b"/><stop offset="1" stop-color="#b87a00"/></linearGradient></defs><path d="M6 1h22l5 12H1z" fill="url(#lgo)" stroke="#9a6700" stroke-width="1"/><path d="M7.5 3h19l1.4 3.5H6.1z" fill="#fff3c4" opacity=".7"/></svg></div><span class="note" style="margin:0">${esHoy?'antes de salir':'para '+fdate(fecha)}</span></div>
     ${esHoy?'':`<div class="note" style="margin:2px 0 6px">📅 Plan del ${nomDia(RUTA_CORRIDA_F[fecha]||fecha).toLowerCase()} ${fdate(RUTA_CORRIDA_F[fecha]||fecha)}${RUTA_CORRIDA[fecha]?` (lo hacés el ${nomDia(fecha).toLowerCase()} ${fdate(fecha)})`:''}, armado con la venta al cierre de hoy. Dejá tu compromiso cargado desde ahora.</div>`}
-    ${almBanner(v, fecha, hoyR)}
+    ${cierreBloque(v, fecha, hoyR)}${almBanner(v, fecha, hoyR)}
     ${Q(1,`¿Cuáles son mis metas ${esHoy?'de hoy':diaTxt}?`,`<div class="oro3">
       <div><span>Venta ${esHoy?'hoy':'del día'}</span><b>${pesoC(metaV)}</b>${llegoObj(v)?'<small>tu promedio diario</small>':''}</div>
       ${pedidos?`<div><span>Pedidos</span><b>${pedidos}</b><small>de ${hoyR.length} en ruta</small></div>`:''}
