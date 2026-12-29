@@ -1070,10 +1070,15 @@ function almBanner(v, fecha, ruta){
   const fR=RUTA_CORRIDA_F[fecha]||fecha, dTxt=`${nomDia(fR).toLowerCase()} ${fdate(fR)}`;
   const pool=new Set(X.p), U=new Set(), cand=(ruta||[]).filter(c=>pool.has(String(c.c))&&!(c.u&&c.u>=ALM_DESDE)&&!U.has(c.c)&&U.add(c.c));
   const lista=cand.slice(0,8).map(c=>`${esc(c.c)} · ${esc(titulo(limpio(c.rs||'')))}`).join(' · ');
-  if(a.l>=X.m) return `<div class="note" style="margin:4px 0 8px;background:#eaf6ec;border-radius:9px;padding:7px 9px">✅ <b>Plan Almacenes cumplido</b>: ${a.l} de ${X.m} almacenes nuevos con P&G. ¡Bien!</div>`;
+  /* 29/12 (Damian): si le quedan almacenes por conquistar (en toda su cartera) no se muestra 'cumplido', aunque haya llegado a su meta:
+     si hoy visita alguno van las oportunidades; si no, no se muestra nada */
+  const sigue=a.l>=X.m&&cand.length>0;
+  if(a.l>=X.m&&!sigue&&a.l<X.p.length) return '';
+  if(a.l>=X.m&&!sigue) return `<div class="note" style="margin:4px 0 8px;background:#eaf6ec;border-radius:9px;padding:7px 9px">✅ <b>Plan Almacenes cumplido</b>: ${a.l} de ${X.m} almacenes nuevos con P&G. ¡Bien!</div>`;
   const atras=a.l<debia;
   return `<div class="note" style="margin:4px 0 8px;background:${atras?'#fdecea':'#fff6dc'};border-radius:9px;padding:7px 9px;color:var(--ink,#1b2430)">
     ${atras?`🚨 <b>No cumpliste con los almacenes del objetivo diario</b>: llevás <b>${a.l}</b> y tenías que tener <b>${debia}</b>. <b>Ingresalos en la planificación del ${dTxt}</b>: tenés que traer <b>${traer} ${traer===1?'almacén nuevo':'almacenes nuevos'}</b> con P&G.`
+      :sigue?`🏪 <b>Almacenes</b>: todavía tenés <b>${cand.length}</b> por conquistar en esta ruta: ${lista}${cand.length>8?' …':''}`
       :`🏪 <b>Almacenes</b>: llevás <b>${a.l} de ${X.m}</b>.${traer?` Para el ${dTxt} traé <b>${traer}</b> ${traer===1?'almacén nuevo':'almacenes nuevos'} con P&G.`:' Vas al día.'}`}
     ${traer&&cand.length?`<div style="margin-top:3px">En esta ruta tenés <b>${cand.length}</b> para sumar: ${lista}${cand.length>8?' …':''}</div>`:''}
     ${(()=>{ const V=almVendidos(v.cod); if(!V||(!V.suman.length&&!V.no.length)) return ''; const nm=c=>`${esc(c.c)} · ${esc(titulo(limpio(c.rs||'')))}`;
