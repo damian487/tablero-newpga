@@ -1870,6 +1870,7 @@ function pfpDetalle(F){
     <div class="row"><div class="lab">Premio estimado · ${fdate(F.vigenciaDesde)} al ${fdate(F.vigenciaHasta)}</div><span class="pill t-amber">${F.pctSobreSellIn}% del sell-in</span></div>
     <div class="big">${pesoC(F.premioTotal)}</div>
     <div class="note">Sell-in del trimestre ${pesoC(F.sellIn.total)} · máximo ${F.premioMaximoPct}%</div>
+    <div class="note">📌 <b>Importes con IVA incluido</b> (sell-in y premios). Las notas de crédito se liquidan neto + IVA.</div>
     <div class="grid2" style="margin-top:10px">
       <div style="background:var(--bg);border-radius:10px;padding:8px 10px"><div class="lab">Sell-out (2%)</div><div style="font-weight:800">${pesoC(F.sellOutPremio)}</div></div>
       <div style="background:var(--bg);border-radius:10px;padding:8px 10px"><div class="lab">Canales (1%)</div><div style="font-weight:800">${pesoC(F.canalesPremio)}</div></div>
@@ -1882,7 +1883,7 @@ function pfpDetalle(F){
     return `<div class="card">
       <div class="row"><div class="lab">Plan Cobertura Diciembre</div><span class="pill t-${real>=700?'green':'amber'}">${AR.format(real)} de 700 clientes</span></div>
       <div class="big">${pesoC(giv*0.005)} <small>si se llega a 700</small></div>
-      <div class="note">0,5% de lo comprado a P&G en ${mesN.toLowerCase()} (${pesoC(giv)} hasta hoy; sube con las compras del mes). Clientes con compra New PGA en el mes; filos, pilas y sachets cuentan desde ½ cartel.</div>
+      <div class="note">0,5% de lo comprado a P&G en ${mesN.toLowerCase()} (${pesoC(giv)} hasta hoy; sube con las compras del mes). Clientes con compra New PGA en el mes; filos, pilas y sachets cuentan desde ½ cartel. Importes con IVA incluido.</div>
     </div>`; })()}
   <details class="card" open><summary>Sell-out por categoría (MSU) <span class="sm">90% = 70% del premio · 100% = todo</span></summary><div class="in"><table>
     <thead><tr><th>Categoría</th><th class="n">Obj.</th><th class="n">Real</th><th class="n">%</th><th class="n">Cierre</th><th class="n">Premio</th></tr></thead><tbody>
