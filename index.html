@@ -1568,7 +1568,7 @@ function tableroAnillos(eq){
   const P=DATA.planDia, K=DATA.kpis||{}, supN={Juan:'JUAN ARMANDOLA',Lucy:'LUCY CEJAS'};
   const vends=P.vendedores.filter(v=>eq==='Todos'||eqDe(v.grupo)===eq);
   const pv=c=>(DATA.porVendedor||[]).find(x=>x.cod===c)||{};
-  const transc=K.diasTranscurridos||1, hab=K.diasHabilesMes||P.diasMes||1;
+  const hab=K.diasHabilesMes||P.diasMes||1, transc=Math.min(hab,K.diasTranscurridos||1); /* 30/12: los sabados trabajados daban 23 de 22 dias y exigian mas del 100% del objetivo (Gaby salia en rojo) */
   const G = eq==='Todos'?{objetivo:P.llave.meta,mtd:P.llave.mtd,tend:P.llave.tend}:P.grupos[eq==='Lucy'?'KAF':'Juan'];
   const sp = eq==='Todos'?{}:((DATA.porSupervisor||[]).find(x=>x.supervisor===supN[eq])||{});
   const cd = cobDoble(eq==='Todos'?null:(v=>eqDe(v.grupo)===eq)); /* mismo criterio del 3.0: sin duplicados Juan/KAF */
